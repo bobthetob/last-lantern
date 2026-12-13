@@ -43,7 +43,8 @@
     <div id="players"></div>
     <div id="hostBox">
       <select id="mode"></select>
-      <select id="level"></select><select id="tagmap"></select><br>
+      <select id="tagmap"></select> <span id="levelText"></span><br>
+      <button id="restart" class="hide">Back to level 1</button>
       <label id="whoWrap">Monster: <select id="who"></select></label><br>
       <button id="start">Start round</button>
     </div>
@@ -92,7 +93,7 @@ const MAX_PLAYERS = 8;
 /* ================= levels =================
    # wall   . floor   P player start   M monster start   K key   E exit  */
 const LEVELS = [
-  { name:'The Ward', monster:'crawler', indoor:true, fog:0x050807, wall:'#5d6b62', floor:'#3b423d', map:[
+  { name:'The Ward', hint:'It hunts whatever it can see.', monster:'crawler', indoor:true, fog:0x050807, wall:'#5d6b62', floor:'#3b423d', map:[
     '###############',
     '#K....#......K#',
     '#.###.#.####..#',
@@ -106,7 +107,7 @@ const LEVELS = [
     '#.####.#..#.#.#',
     '#K.....#PPP..E#',
     '###############'] },
-  { name:'The Woods', monster:'watcher', indoor:false, fog:0x03050a, wall:'#1d2a1c', floor:'#1a2015', map:[
+  { name:'The Woods', hint:'It only moves when nobody is looking at it.', monster:'watcher', indoor:false, fog:0x03050a, wall:'#1d2a1c', floor:'#1a2015', map:[
     '#################',
     '#K....#........E#',
     '#..##...##..##..#',
@@ -120,7 +121,7 @@ const LEVELS = [
     '#K.......P......#',
     '#.......PPP.....#',
     '#################'] },
-  { name:'The Cellar', monster:'tall', indoor:true, fog:0x080403, wall:'#5a3328', floor:'#2b211d', map:[
+  { name:'The Cellar', hint:'It always knows where you are.', monster:'tall', indoor:true, fog:0x080403, wall:'#5a3328', floor:'#2b211d', map:[
     '#############',
     '#K...#.....K#',
     '#.##.#.###..#',
@@ -229,8 +230,66 @@ const LEVELS = [
     '#...P.........P...#',
     '#3......2.2......3#',
     '###################'] },
+  { name:'The Sewers', hint:'It is blind, but it hears you run. Move slowly.', monster:'listener', indoor:true, look:'sewer', tint:0x7aa07a, fog:0x040a05, wall:'#3d4a3a', floor:'#1c261f', map:[
+    '#################',
+    '#K......#......K#',
+    '#.#####.#.#####.#',
+    '#.#...........#.#',
+    '#.#.###.#.###.#.#',
+    '#...#...M...#...#',
+    '###.#.#####.#.###',
+    '#...#...#...#...#',
+    '#.#####.#.#####.#',
+    '#.......#.......#',
+    '#.####.###.####.#',
+    '#E....#.PPP.#..K#',
+    '#################'] },
+  { name:'The Carnival', hint:'It appears behind you. Keep looking around.', monster:'phantom', indoor:false, look:'carnival', tint:0xb088d0, fog:0x0a0412, wall:'#7a2f3a', floor:'#2a2018', map:[
+    '#################',
+    '#K..##.....##..E#',
+    '#...##..#..##...#',
+    '#.......#.......#',
+    '#.##..#####..##.#',
+    '#.##.........##.#',
+    '#....##.M.##....#',
+    '#.##.........##.#',
+    '#.##..##.##..##.#',
+    '#.......#.......#',
+    '#K..##..P..##..K#',
+    '#...##.PPP.##...#',
+    '#################'] },
+  { name:'The Museum', hint:'Three statues. They move when nobody is watching.', monsters:['watcher','watcher','watcher'], indoor:true, look:'museum', tint:0xb8b8c8, fog:0x07070a, wall:'#b9b0a0', floor:'#6e675d', map:[
+    '#################',
+    '#K.....#.#.....K#',
+    '#.###..#.#..###.#',
+    '#.#M#.......#M#.#',
+    '#.....##.##.....#',
+    '###.#.......#.###',
+    '#...#.##M##.#...#',
+    '#.#.#.......#.#.#',
+    '#.#...##.##...#.#',
+    '#.###.#...#.###.#',
+    '#E....#.P.#....K#',
+    '#.....#PPP#.....#',
+    '#################'] },
+  { name:'The Hollow', hint:'Two of them now. Good luck.', monsters:['crawler','tall'], indoor:false, look:'hollow', tint:0xff7060, fog:0x120303, wall:'#2a1c1a', floor:'#1a1210', map:[
+    '#################',
+    '#K..#.....#....K#',
+    '#.#...###...#.#.#',
+    '#.#.#.....#.#...#',
+    '#...#.##.##.#.#.#',
+    '##.#..#M..#.....#',
+    '#..#.##.#.#.###.#',
+    '#.....#.....#...#',
+    '#.###...#.#...#.#',
+    '#...#.#.#.###.#.#',
+    '#.#...#.M...#..E#',
+    '#K#.#..PPP.#....#',
+    '#################'] },
 ];
-const HORROR_MAPS = 3, PARK = 3, LOBBY = 4;
+const PARK = 3, LOBBY = 4;
+const HORROR_LEVELS = LEVELS.map((l,i)=>!l.tag && !l.bright ? i : -1).filter(i=>i>=0); // played in this order, starting at level 1
+const LIVES = 3;
 const TAG_MAPS = LEVELS.map((l,i)=>l.tag?i:-1).filter(i=>i>=0);
 const HEIGHTS = {'1':0.7, '2':1.4, '3':2.2, '4':3.0, '5':3.8, '6':4.6, 'T':9}; // block heights in the bright maps ('T' is the Christmas tree)
 const MODES = [['horror','Horror'],['tag','Tag'],['monster','Be the monster']];
@@ -255,7 +314,7 @@ function parseLevel(i){
   const cells = test => grid.flatMap((r,z)=>r.map((c,x)=>test(c)?{gx:x,gz:z,x:x*CELL,z:z*CELL}:null).filter(Boolean));
   const spots = ch => cells(c=>c===ch);
   return {...def, i, grid, wallH:def.wallH||3.2, open:cells(c=>c!=='#' && !HEIGHTS[c]), w:grid[0].length, h:grid.length,
-    spawns:spots('P'), mspawn:spots('M')[0], keys:spots('K'), exit:spots('E')[0] || spots('K')[0] || null,
+    spawns:spots('P'), mspawns:spots('M'), mspawn:spots('M')[0], monsters:def.monsters || (def.monster?[def.monster]:[]), keys:spots('K'), exit:spots('E')[0] || spots('K')[0] || null,
     slides:(def.slides||[]).map(sl=>({ x0:(sl.gx+sl.dir[0]/2)*CELL, z0:(sl.gz+sl.dir[1]/2)*CELL, dx:sl.dir[0], dz:sl.dir[1],
       len:sl.len*CELL, w:2.2, H:HEIGHTS[grid[sl.gz][sl.gx]] })),
     zips:(def.zips||[]).map(([ax,az,ay,bx,bz,by])=>{
@@ -468,12 +527,19 @@ function buildLevel(i){
       sign('Y = menu   A = start', 'Push off the floor to move', W/2-CELL/2, 1.2, CELL/2+0.02);
     }
   }
-  else if(L.indoor) block('#',3.2,L.wall,true);
-  else {
-    block('#',1.3,L.wall,false);
-    instanced('#', new THREE.CylinderGeometry(0.3,0.5,4,7), new THREE.MeshLambertMaterial({color:0x3a2a1c}), 2);
-    instanced('#', new THREE.ConeGeometry(1.5,4,7), new THREE.MeshLambertMaterial({color:0x10210f}), 5, true);
+  else if(L.look==='carnival'){
+    // walls are striped tents
+    instanced('#', new THREE.BoxGeometry(CELL,2.4,CELL), new THREE.MeshLambertMaterial({map:stripeTex('#7a2f3a','#b8a890')}), 1.2);
+    instanced('#', new THREE.ConeGeometry(2.15,1.6,4), new THREE.MeshLambertMaterial({color:0x5a2030}), 3.2);
   }
+  else if(L.indoor) instanced('#', new THREE.BoxGeometry(CELL,3.2,CELL), new THREE.MeshLambertMaterial({map:noiseTex(L.wall,L.look!=='museum')}), 1.6);
+  else {
+    const dead=L.look==='hollow';
+    block('#',1.3,L.wall,false);
+    instanced('#', new THREE.CylinderGeometry(0.3,0.5,4,7), new THREE.MeshLambertMaterial({color:dead?0x1c1414:0x3a2a1c}), 2);
+    instanced('#', dead?new THREE.ConeGeometry(0.7,4.5,5):new THREE.ConeGeometry(1.5,4,7), new THREE.MeshLambertMaterial({color:dead?0x150f0f:0x10210f}), 5, true);
+  }
+  HORROR_LOOKS[L.look]?.(W,H);
   keyMeshes = L.keys.map(k=>{
     const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({color:0xffd34a, fog:false}));
     m.position.set(k.x,1.1,k.z); world.add(m); return m;
@@ -483,6 +549,46 @@ function buildLevel(i){
   droneGains.forEach(g=>g.gain.value=L.bright?0:0.018);
   clearAvatars();
 }
+/* ----- extra scenery for the horror levels ----- */
+const HORROR_LOOKS = {
+  sewer:()=>{
+    // rusty pipes along the walls and a strip of dirty water
+    L.grid.forEach((row,z)=>row.forEach((c,x)=>{
+      if(c==='#' || (x+z)%3) return;
+      for(const [dx,dz] of SIDES) if(L.grid[z+dz]?.[x+dx]==='#'){
+        const pipe=deco(new THREE.CylinderGeometry(0.12,0.12,CELL,8),lamb(0x4a3a2a),x*CELL+dx*1.3,2.5,z*CELL+dz*1.3);
+        if(dx) pipe.rotation.x=Math.PI/2; else pipe.rotation.z=Math.PI/2;
+        break;
+      }
+      if(x%2===0) deco(new THREE.PlaneGeometry(1,CELL),new THREE.MeshLambertMaterial({color:0x2a4a2a,emissive:0x061206}),x*CELL,0.02,z*CELL).rotation.x=-Math.PI/2;
+    }));
+  },
+  carnival:(W,H)=>{
+    // a dead ferris wheel in the distance and dim, flickering bulbs
+    const wheel=new THREE.Group(); wheel.position.set(W/2,9,-14); world.add(wheel);
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(7,0.15,6,40),lamb(0x3a3040)));
+    for(let i=0;i<12;i++){ const sp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,14,4),lamb(0x3a3040)); sp.rotation.z=i*Math.PI/12; wheel.add(sp); }
+    const n=40, bulbs=new THREE.InstancedMesh(new THREE.SphereGeometry(0.07,6,4),new THREE.MeshBasicMaterial({color:0xffd27a}),n), d=new THREE.Object3D();
+    for(let i=0;i<n;i++){ const c=rand(L.open); d.position.set(c.x+(Math.random()-.5)*2,2.6,c.z+(Math.random()-.5)*2); d.updateMatrix(); bulbs.setMatrixAt(i,d.matrix); }
+    world.add(bulbs);
+    world.userData.tick=(dt,now)=>{ wheel.rotation.z+=dt*0.03; bulbs.visible=Math.sin(now/90)+Math.sin(now/53)>-1.2; };
+  },
+  museum:()=>{
+    // paintings on the walls and statues' empty plinths
+    L.grid.forEach((row,z)=>row.forEach((c,x)=>{
+      if(c==='#' || (x*5+z*3)%4) return;
+      for(const [dx,dz] of SIDES) if(L.grid[z+dz]?.[x+dx]==='#'){
+        const px=x*CELL+dx*1.44, pz=z*CELL+dz*1.44, ry=Math.atan2(-dx,-dz);
+        deco(new THREE.BoxGeometry(1.3,1,0.06),lamb(0xa08030),px,1.8,pz).rotation.y=ry;
+        deco(new THREE.PlaneGeometry(1.1,0.8),lamb(new THREE.Color().setHSL(Math.random(),0.4,0.35)),px-dx*0.04,1.8,pz-dz*0.04).rotation.y=ry;
+        break;
+      }
+    }));
+  },
+  hollow:(W,H)=>{
+    deco(new THREE.SphereGeometry(4,16,12),new THREE.MeshBasicMaterial({color:0xb02010,fog:false}),W*0.7,22,-40); // red moon
+  },
+};
 /* ----- the look of each tag map ----- */
 function stripeTex(a,b){ return tex(128,(g,s)=>{ for(let i=0;i<8;i++){ g.fillStyle=i%2?b:a; g.fillRect(i*16,0,16,s); } g.fillStyle='rgba(0,0,0,.15)'; g.fillRect(0,s-10,s,10); }); }
 function giftTex(c){ return tex(128,(g,s)=>{ g.fillStyle=c; g.fillRect(0,0,s,s); g.fillStyle='#f6d25a'; g.fillRect(54,0,20,s); g.fillRect(0,54,s,20); }); }
@@ -777,7 +883,9 @@ function makeMonster(type){
       spike(skull,[s*0.22,-0.16,-0.18],[s*0.3,-0.36,-0.3],0.05,bonewhite); spike(skull,[s*0.3,-0.35,-0.3],[s*0.08,-0.42,-0.4],0.03,bonewhite);
     }
   } else {
-    const tall=type==='tall', m=lam(tall?0x1c1a1a:0xbdbdb5), h=tall?1.7:1.25, hipY=h*0.68;
+    const look={watcher:[0xbdbdb5,1.25], tall:[0x1c1a1a,1.7], listener:[0x8f9a80,1.4], phantom:[0x2a2438,1.55]}[type]||[0xbdbdb5,1.25];
+    const tall=type==='tall', m=lam(look[0]), h=look[1], hipY=h*0.68;
+    if(type==='phantom') m.emissive.set(0x2a1040); // a faint purple glow
     const torso=joint(body,0,hipY,0), chest=h*0.55;
     bone(torso,[0,chest,0],0.1,0.19,m);
     for(let i=0;i<4;i++) for(const s of [-1,1]) bone(joint(torso,0,chest*(0.45+i*0.13),-0.12),[s*0.19,-0.03,0.03],0.015,0.008,bonewhite); // ribs
@@ -803,6 +911,8 @@ function makeMonster(type){
     } else {
       skull=head(torso,[0.23,0.43,0.25],m,monsterFaceMat,chest+0.46);
       bone(joint(torso,0,chest,0),[0,0.1,0],0.07,0.06,m); // thin neck
+      if(type==='listener') for(const s of [-1,1]){ const ear=part(skull,new THREE.SphereGeometry(1,10,8),m,s*0.25,0.08,0.02); ear.scale.set(0.05,0.2,0.14); ear.rotation.z=-s*0.5; }
+      if(type==='phantom') for(let i=0;i<7;i++){ const a=(i-3)*0.32; spike(skull,[Math.sin(a)*0.2,0.3,Math.cos(a)*0.05],[Math.sin(a)*0.34,0.62,Math.cos(a)*0.08],0.03,bonewhite); }
     }
   }
   g.userData={type, rig:{body,legs,arms,skull,torso:arms[0]?.shoulder.parent, walk:0, speed:0, next:0,
@@ -861,9 +971,9 @@ function animateMonster(g,dt,now,viewer,statue){
   }
 }
 const avatars = new Map();
-let monsterMesh = null;
+const monsterMeshes = [];
 function removeAvatar(id){ const a=avatars.get(id); if(!a) return; scene.remove(a.g); if(a.armsGroup) scene.remove(a.armsGroup); a.fur?.dispose(); avatars.delete(id); }
-function clearAvatars(){ [...avatars.keys()].forEach(removeAvatar); if(monsterMesh){ scene.remove(monsterMesh); monsterMesh=null; } }
+function clearAvatars(){ [...avatars.keys()].forEach(removeAvatar); monsterMeshes.splice(0).forEach(m=>scene.remove(m)); }
 
 /* ----- HUD and jump scare ----- */
 const hudCanvas=document.createElement('canvas'); hudCanvas.width=768; hudCanvas.height=256;
@@ -887,9 +997,23 @@ let scareT=0;
 /* ================= sound ================= */
 let ac=null, beatT=0;
 const droneGains=[];
+// the jump scare sound (your own recording, stored in this file)
+const SCARE_SOUND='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CxpZWNwaa9IipL9hOMULKH7j4x3E2kyXUiaTVokW78GFAvWSX70/JUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAAAkbmrzFPGX9gqB4EUBYwxdsyRTCVcvyhyBxQDIHHA1VpOtDz6rEI/JqZUYxfbIYjqOrMRK//twxPCD1MElAAy9k0IqIF8Bp6ZpcMo1rCoquHR6Vkbu9M/aGL3WntMUqQrh6IR259gYDQSayJ1lwlLbOUc8VP/o62LUlMd8ODzxKJSKwE35Ykznjv6fxQCslRIDICVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7csStA8/w8NxMMNNQAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+let scareBuf=null;
+function loadScare(){
+  const bytes=Uint8Array.from(atob(SCARE_SOUND),c=>c.charCodeAt(0));
+  ac.decodeAudioData(bytes.buffer).then(b=>scareBuf=b).catch(()=>{});
+}
+function playScare(){
+  if(!ac) return;
+  if(!scareBuf){ tone(900,60,1.1,0.35,'sawtooth'); tone(1300,200,0.7,0.2,'square'); return; }
+  const src=ac.createBufferSource(), g=ac.createGain(); g.gain.value=1;
+  src.buffer=scareBuf; src.connect(g).connect(ac.destination); src.start();
+}
 function startAudio(){
   if(ac){ ac.resume(); return; }
   ac=new AudioContext();
+  loadScare();
   for(const f of [48,51.3]){ const o=ac.createOscillator(), g=ac.createGain(); o.type='sawtooth'; o.frequency.value=f; g.gain.value=L?.bright?0:0.018; droneGains.push(g);
     const lp=ac.createBiquadFilter(); lp.frequency.value=180; o.connect(lp).connect(g).connect(ac.destination); o.start(); }
 }
@@ -903,6 +1027,7 @@ function tone(f0,f1,dur,vol,type='sine'){
 function haptic(strength,ms){ renderer.xr.getSession()?.inputSources.forEach(s=>s.gamepad?.hapticActuators?.[0]?.pulse(strength,ms)); }
 
 /* ================= networking ================= */
+let myLives=null;
 let peer=null, isHost=false, hostConn=null, myId='host', S=null /* latest state */, seenRound=-1, wasAlive=true;
 const conns=new Map(), attempts=new Map();
 let tickTimer=null, pending=null, pendingTimer=null, lastHeard=0, lastBeat=0;
@@ -972,7 +1097,7 @@ function leaveRoom(){
   clearInterval(tickTimer);
   const old=peer; peer=null; hostConn=null; isHost=false; myId='host'; S=null; seenRound=-1; wasAlive=true; scareT=0;
   conns.clear(); attempts.clear(); old?.destroy();
-  G.players.clear(); G.phase='lobby'; G.result=''; G.monster=null; G.it=null; G.keys=[]; G.exitOpen=false; G.who='random';
+  G.players.clear(); G.level=0; G.phase='lobby'; G.result=''; G.monsters=[]; G.it=null; G.keys=[]; G.exitOpen=false; G.who='random';
   setFace('player',null); setFace('monster',null); clearAvatars(); letGo();
   $('players').dataset.n=''; $('code').textContent='';
   $('joinBox').classList.remove('hide'); $('roomBox').classList.add('hide'); $('faceBox').classList.add('hide');
@@ -1050,12 +1175,12 @@ function sendSpawn(p,s){
 }
 function startRound(){
   for(const [id,p] of G.players) if(p.bot) G.players.delete(id);
-  G.round++; G.phase='play'; G.result=''; G.exitOpen=false; G.monster=null; G.it=null;
-  buildLevel(G.mode==='tag'?pickTagMap():G.level);
+  G.round++; G.phase='play'; G.result=''; G.exitOpen=false; G.monsters=[]; G.it=null;
+  buildLevel(G.mode==='tag'?pickTagMap():HORROR_LEVELS[G.level]);
   const humans=[...G.players.values()];
   if(G.mode!=='horror') for(let i=humans.length;i<3;i++) addPlayer('bot'+i,'Bot '+i,true);
   const all=[...G.players.values()];
-  all.forEach(p=>p.role='survivor');
+  all.forEach(p=>{ p.role='survivor'; p.lives=LIVES; p.safe=0; });
   G.keys = G.mode==='tag' ? [] : L.keys.map(()=>false);
   G.timer = G.mode==='tag' ? 120 : G.mode==='monster' ? 180 : 0;
   G.grace = 6;
@@ -1065,7 +1190,8 @@ function startRound(){
   }
   all.forEach((p,i)=>sendSpawn(p, p===mon ? L.mspawn : L.spawns[i%L.spawns.length]));
   if(G.mode==='tag'){ G.it=rand(all).id; G.immune=5; }
-  if(G.mode==='horror') G.monster={x:L.mspawn.x, z:L.mspawn.z, ry:Math.atan2(L.mspawn.x-L.spawns[0].x, L.mspawn.z-L.spawns[0].z), goal:null};
+  if(G.mode==='horror') G.monsters=L.monsters.map((type,i)=>{ const m=L.mspawns[i%L.mspawns.length];
+    return {type, x:m.x, z:m.z, ry:Math.atan2(m.x-L.spawns[0].x, m.z-L.spawns[0].z), goal:null, tp:6+i*3}; });
 }
 // a different tag map every round, unless the host picked one
 function pickTagMap(){
@@ -1079,7 +1205,7 @@ function endRound(result){
 }
 function goLobby(){
   for(const [id,p] of G.players) if(p.bot) G.players.delete(id);
-  G.phase='lobby'; G.monster=null; G.it=null; G.keys=[]; G.exitOpen=false;
+  G.phase='lobby'; G.monsters=[]; G.it=null; G.keys=[]; G.exitOpen=false;
   buildLevel(LOBBY);
   [...G.players.values()].forEach((p,i)=>{ p.role='survivor'; sendSpawn(p, L.spawns[i%L.spawns.length]); });
 }
@@ -1090,21 +1216,47 @@ function watched(m){
     return d<20 && (-Math.sin(p.ry)*dx - Math.cos(p.ry)*dz)/d > 0.6 && lineOfSight(p.x,p.z,m.x,m.z);
   });
 }
-function moveMonster(dt){
-  const m=G.monster, type=L.monster;
-  const alive=[...G.players.values()].filter(p=>p.role==='survivor');
+// in horror mode you have lives: being caught sends you back to the start until they run out
+function catchPlayer(p){
+  if(G.mode!=='horror'){ p.role='ghost'; return; }
+  p.lives=Math.max(0,(p.lives??LIVES)-1);
+  if(p.lives<=0){ p.role='ghost'; return; }
+  p.safe=3; sendSpawn(p, rand(L.spawns));
+}
+const nearest=(m,list)=>list.reduce((a,b)=>dist(m.x,m.z,a.x,a.z)<dist(m.x,m.z,b.x,b.z)?a:b);
+function moveMonster(m,dt){
+  const alive=[...G.players.values()].filter(p=>p.role==='survivor' && !(p.safe>0));
   if(!alive.length || G.grace>0) return;
-  const near=alive.reduce((a,b)=>dist(m.x,m.z,a.x,a.z)<dist(m.x,m.z,b.x,b.z)?a:b);
+  const near=nearest(m,alive), type=m.type;
   const d=dist(m.x,m.z,near.x,near.z), got=G.keys.filter(Boolean).length;
   let target=near, speed=1.2+got*0.4;
-  if(type==='watcher') speed = watched(m) ? 0 : 2.8+got*0.2;
+  if(type==='watcher') speed = watched(m) ? 0 : (G.monsters.length>1?2.0:2.8)+got*0.2;
   if(type==='crawler'){
     if(d<6 || (d<14 && lineOfSight(m.x,m.z,near.x,near.z))) { speed=2.1+got*0.2; m.goal={x:near.x,z:near.z}; }
     else { speed=1.2; if(!m.goal || dist(m.x,m.z,m.goal.x,m.goal.z)<0.5) m.goal=rand(L.open); }
     target=m.goal;
   }
+  if(type==='listener'){
+    // blind: it goes to the last place it heard someone running, or anyone right next to it
+    const heard=alive.filter(p=>(p.noise||0)>1.8 || dist(m.x,m.z,p.x,p.z)<2.2);
+    if(heard.length){ const h=nearest(m,heard); m.goal={x:h.x,z:h.z}; m.hunting=true; }
+    else if(!m.goal || dist(m.x,m.z,m.goal.x,m.goal.z)<0.5){ m.goal=rand(L.open); m.hunting=false; }
+    speed=m.hunting?3+got*0.15:0.9; target=m.goal;
+  }
+  if(type==='phantom'){
+    // every few seconds, while nobody is looking, it vanishes and appears behind someone
+    m.tp-=dt;
+    const seen=watched(m);
+    if(m.tp<=0 && !seen){
+      const v=rand(alive);
+      const spots=L.open.filter(c=>{ const dx=c.x-v.x, dz=c.z-v.z, dd=Math.hypot(dx,dz); return dd>6 && dd<11 && (-Math.sin(v.ry)*dx-Math.cos(v.ry)*dz)/dd<-0.3; });
+      if(spots.length){ const c=rand(spots); m.x=c.x; m.z=c.z; m.ry=Math.atan2(c.x-v.x,c.z-v.z); }
+      m.tp=7+Math.random()*4;
+    }
+    speed=seen?0.5:2+got*0.15;
+  }
   if(speed>0) walk(m,target.x,target.z,speed,dt);
-  for(const p of alive) if(dist(m.x,m.z,p.x,p.z)<0.9) p.role='ghost';
+  for(const p of alive) if(dist(m.x,m.z,p.x,p.z)<0.9) catchPlayer(p);
 }
 function moveBots(dt){
   const all=[...G.players.values()];
@@ -1138,6 +1290,12 @@ function step(dt){
   if(G.phase==='over' && (G.overT-=dt)<=0) goLobby();
   if(G.phase!=='play') return;
   G.grace=Math.max(0,G.grace-dt); G.immune=Math.max(0,G.immune-dt);
+  // how much noise each player makes (how fast they move), for the blind monster
+  for(const p of G.players.values()){
+    const d=p.lx===undefined?0:dist(p.x,p.z,p.lx,p.lz); p.lx=p.x; p.lz=p.z;
+    p.noise=(p.noise||0)+(Math.min(d/dt,10)-(p.noise||0))*Math.min(1,dt*2.5);
+    p.safe=Math.max(0,(p.safe||0)-dt);
+  }
   moveBots(dt);
   const all=[...G.players.values()];
   if(G.mode==='tag'){
@@ -1158,21 +1316,25 @@ function step(dt){
   G.exitOpen = G.keys.every(Boolean);
   if(G.mode==='monster'){
     const mon=all.find(p=>p.role==='monster');
-    if(mon && G.grace<=0) for(const p of alive) if(dist(p.x,p.z,mon.x,mon.z)<1.1 && lineOfSight(p.x,p.z,mon.x,mon.z)) p.role='ghost';
+    if(mon && G.grace<=0) for(const p of alive) if(dist(p.x,p.z,mon.x,mon.z)<1.1 && lineOfSight(p.x,p.z,mon.x,mon.z)) catchPlayer(p);
     G.timer-=dt;
-  } else moveMonster(dt);
+  } else G.monsters.forEach(m=>moveMonster(m,dt));
   if(G.exitOpen && alive.some(p=>p.role==='survivor' && dist(p.x,p.z,L.exit.x,L.exit.z)<1.3)){
-    if(G.mode==='horror'){ endRound('You escaped '+L.name+'!'); G.level=(G.level+1)%HORROR_MAPS; }
+    if(G.mode==='horror'){
+      G.level++;
+      if(G.level>=HORROR_LEVELS.length){ G.level=0; endRound('You escaped EVERY level! Back to level 1.'); }
+      else endRound('You escaped '+L.name+'! Next: level '+(G.level+1));
+    }
     else endRound('The survivors escaped!');
   }
-  else if(!all.some(p=>p.role==='survivor')) endRound(G.mode==='monster'?'The monster wins!':'Nobody made it out.');
+  else if(!all.some(p=>p.role==='survivor')) endRound(G.mode==='monster'?'The monster wins!':'Out of lives! Try '+L.name+' again.');
   else if(G.mode==='monster' && G.timer<=0) endRound('The survivors outlasted the monster!');
 }
 function snapshot(){
   return { phase:G.phase, mode:G.mode, level:G.level, playLevel:L.i, round:G.round, keys:G.keys, exitOpen:G.exitOpen,
     timer:Math.ceil(G.timer), result:G.result, nextMap:nextTagName(), it:G.it, grace:Math.ceil(G.grace),
-    monster:G.monster && {x:G.monster.x, z:G.monster.z, ry:G.monster.ry},
-    players:[...G.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,y:p.y||0,h:p.h,ry:p.ry,rx:p.rx||0,fur:p.fur,hands:p.hands,role:p.role})) };
+    monsters:G.monsters.map(m=>({type:m.type, x:m.x, z:m.z, ry:m.ry})),
+    players:[...G.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,y:p.y||0,h:p.h,ry:p.ry,rx:p.rx||0,fur:p.fur,hands:p.hands,role:p.role,lives:p.lives??LIVES})) };
 }
 let lastTick=performance.now();
 function hostTick(){
@@ -1208,7 +1370,7 @@ function applyState(s){
     const isMon=p.role==='monster';
     let a=avatars.get(p.id);
     if(a && a.isMon!==isMon){ removeAvatar(p.id); a=null; }
-    if(!a){ a = isMon ? {g:makeMonster(L.monster)} : makePlayer(p.name,p.fur); a.isMon=isMon; a.to=new THREE.Vector3(p.x,0,p.z); a.g.position.copy(a.to); avatars.set(p.id,a); }
+    if(!a){ a = isMon ? {g:makeMonster(L.monsters[0]||'tall')} : makePlayer(p.name,p.fur); a.isMon=isMon; a.to=new THREE.Vector3(p.x,0,p.z); a.g.position.copy(a.to); avatars.set(p.id,a); }
     a.to.set(p.x,isMon?0:p.y,p.z); a.ry=p.ry;
     const visible=p.role!=='ghost';
     a.g.visible=visible;
@@ -1222,30 +1384,35 @@ function applyState(s){
     }
   }
   [...avatars.keys()].forEach(id=>{ if(!ids.has(id)) removeAvatar(id); });
-  if(s.monster){
-    if(!monsterMesh || monsterMesh.userData.type!==L.monster){ if(monsterMesh) scene.remove(monsterMesh); monsterMesh=makeMonster(L.monster); monsterMesh.position.set(s.monster.x,0,s.monster.z); monsterMesh.rotation.y=s.monster.ry; }
-  } else if(monsterMesh){ scene.remove(monsterMesh); monsterMesh=null; }
+  const mons=s.monsters||[];
+  while(monsterMeshes.length>mons.length) scene.remove(monsterMeshes.pop());
+  mons.forEach((m,i)=>{
+    let mm=monsterMeshes[i];
+    if(!mm || mm.userData.type!==m.type){ if(mm) scene.remove(mm); mm=monsterMeshes[i]=makeMonster(m.type); mm.position.set(m.x,0,m.z); mm.rotation.y=m.ry; }
+  });
 
   if(me){
     const alive=me.role!=='ghost';
-    if(wasAlive && !alive && s.round===seenRound) caught();
-    wasAlive=alive;
+    const lostLife = s.mode==='horror' && myLives!==null && me.lives<myLives;
+    if(s.round===seenRound && ((wasAlive && !alive) || lostLife)) caught();
+    wasAlive=alive; myLives=me.lives;
   }
   const hunting=me?.role==='monster' && !L.bright;
   const lit=L.lights||{sky:0xffffff, ground:0x779966, i:2, sun:1.5};
   hemi.intensity = hunting ? 2.2 : L.bright ? lit.i : 0.7;
-  hemi.color.set(hunting ? 0xff6666 : L.bright ? lit.sky : 0x8899bb);
+  hemi.color.set(hunting ? 0xff6666 : L.bright ? lit.sky : (L.tint||0x8899bb));
   hemi.groundColor.set(L.bright ? lit.ground : 0x221111);
   sun.intensity = L.bright ? lit.sun : 0;
   torch.intensity = torchOn && !L.bright ? 45 : 0;
   updateText(s,me);
 }
 function caught(){
-  tone(900,60,1.1,0.35,'sawtooth'); tone(1300,200,0.7,0.2,'square'); haptic(1,600);
-  if($('scares').checked) scareT=1.1;
+  haptic(1,600);
+  if($('scares').checked){ scareT=1.1; playScare(); }
+  else tone(300,120,0.4,0.15); // jump scares off: just a soft sound
 }
 function updateText(s,me){
-  const mode=MODES.find(m=>m[0]===s.mode)[1], level=s.mode==='tag'?s.nextMap:LEVELS[s.level].name;
+  const mode=MODES.find(m=>m[0]===s.mode)[1], levelName=LEVELS[HORROR_LEVELS[s.level]].name, level=s.mode==='tag'?s.nextMap:'Level '+(s.level+1)+': '+levelName;
   const names=s.players.map(p=>p.name).join(', ');
   if($('players').dataset.n!==names){
     $('players').dataset.n=names; $('players').textContent='In room: '+names;
@@ -1255,18 +1422,22 @@ function updateText(s,me){
       $('who').value=[...$('who').options].some(o=>o.value===v)?v:'random'; G.who=$('who').value;
     }
   }
-  if(isHost){ $('mode').value=s.mode; $('level').value=s.level; $('whoWrap').classList.toggle('hide',s.mode!=='monster'); $('level').classList.toggle('hide',s.mode==='tag'); $('tagmap').classList.toggle('hide',s.mode!=='tag'); $('tagmap').value=String(G.tagMap); }
+  $('levelText').textContent = s.mode==='tag' ? '' : 'Level '+(s.level+1)+' of '+HORROR_LEVELS.length+': '+levelName;
+  if(isHost){ $('mode').value=s.mode; $('whoWrap').classList.toggle('hide',s.mode!=='monster'); $('restart').classList.toggle('hide',s.mode==='tag'||s.level===0); $('tagmap').classList.toggle('hide',s.mode!=='tag'); $('tagmap').value=String(G.tagMap); }
   const hostHint=isHost?'A/Enter: start     Y: menu':'Y: menu - the host starts the game';
-  if(s.phase==='lobby') return setHud([s.result || 'Lobby', 'Room '+$('code').textContent+' - '+s.players.length+' in - next: '+mode, hostHint]);
+  if(s.phase==='lobby') return setHud([s.result || 'Lobby', 'Room '+$('code').textContent+' - '+s.players.length+' in - next: '+mode+(s.mode==='tag'?'':' - level '+(s.level+1)), hostHint]);
   if(s.phase==='over') return setHud([s.result, 'Next: '+mode+' - '+level, hostHint]);
   const keys=s.keys.filter(Boolean).length+'/'+s.keys.length;
   if(s.mode==='tag'){
     const it=s.players.find(p=>p.id===s.it);
     return setHud([s.it===myId?'YOU ARE IT!':(it?.name||'?')+' is it - run!', s.timer+'s left']);
   }
-  if(me?.role==='ghost') return setHud(['You were caught', 'You are a ghost until the round ends']);
+  if(me?.role==='ghost') return setHud([s.mode==='horror'?'Out of lives':'You were caught', 'You are a ghost until the round ends']);
   if(me?.role==='monster') return setHud([s.grace>0?'Wake up in '+s.grace+'...':'Hunt them all', 'Keys taken '+keys+' - '+s.timer+'s']);
-  setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys, s.grace>0?'It wakes in '+s.grace+'...':s.mode==='monster'?s.timer+'s left':'Something is here with you']);
+  if(s.mode==='horror') return setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys,
+    s.grace>0 ? 'Level '+(s.level+1)+': '+levelName+' - it wakes in '+s.grace : 'Lives '+(me?.lives??LIVES)+' of '+LIVES,
+    s.grace>0 ? LEVELS[L.i].hint||'' : '']);
+  setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys, s.grace>0?'It wakes in '+s.grace+'...':s.timer+'s left']);
 }
 
 /* ================= local player ================= */
@@ -1284,7 +1455,8 @@ for(let i=0;i<2;i++){
 // Tune these to change how it feels
 const saved = (k,d) => { const v=parseFloat(localStorage.getItem(k)); return Number.isFinite(v)?v:d; };
 // Momentum settings: friction = how fast you slow down when gliding, boost = extra speed when you let go
-const MOMENTUM = [['low',{friction:2.4, boost:1.2}], ['normal',{friction:1.1, boost:1.35}], ['high',{friction:0.5, boost:1.5}]];
+// turnGrip = how quickly sideways sliding stops when you push in a new direction
+const MOMENTUM = [['low',{friction:3.6, boost:1.15, turnGrip:7}], ['normal',{friction:2.1, boost:1.25, turnGrip:5}], ['high',{friction:1.1, boost:1.35, turnGrip:2.5}]];
 const momentumLevel = () => { const v=parseInt(localStorage.getItem('ll-momentum')); return v>=0 && v<MOMENTUM.length ? v : 1; };
 const ARMS = { eyeHeight:saved('ll-eye2',0.7), handSize:0.08, maxSpeed:6.5, monsterSpeed:7.2, gravity:9.8, brake:6,
   ...MOMENTUM[momentumLevel()][1],
@@ -1413,9 +1585,18 @@ function armMove(dt, role, frozen){
     if(climbing){ body.vel.x=body.vel.z=0; } // holding a wall stops your glide
     else {
       // hands on the ground: your speed carries on while you sweep them, and holding them still brakes
-      body.still = Math.hypot(push.x,push.z)<0.25 ? body.still+dt : 0;
-      const keep=Math.exp(-(body.still>0.2 ? ARMS.brake : friction)*dt);
-      body.vel.x*=keep; body.vel.z*=keep;
+      const ps=Math.hypot(push.x,push.z);
+      body.still = ps<0.25 ? body.still+dt : 0;
+      if(ps>=0.25 && !slide){
+        // sweeping: speed in the direction you push carries on, sideways sliding fades fast so turns grip,
+        // and pushing against your slide brakes
+        const ux=push.x/ps, uz=push.z/ps, along=body.vel.x*ux+body.vel.z*uz, sx=body.vel.x-along*ux, sz=body.vel.z-along*uz;
+        const ka=Math.exp(-(along<0?ARMS.brake:friction)*dt), ks=Math.exp(-ARMS.turnGrip*dt);
+        body.vel.x=along*ka*ux+sx*ks; body.vel.z=along*ka*uz+sz*ks;
+      } else {
+        const keep=Math.exp(-(body.still>0.12 ? ARMS.brake : friction)*dt);
+        body.vel.x*=keep; body.vel.z*=keep;
+      }
       for(const st of Object.values(mine)) if(st.anchor){ st.anchor.x+=body.vel.x*dt; st.anchor.z+=body.vel.z*dt; }
     }
     move.set(flat.x+body.vel.x*dt, 0, flat.z+body.vel.z*dt);
@@ -1462,6 +1643,38 @@ function armMove(dt, role, frozen){
   for(const st of Object.values(mine)) st.mesh.position.copy(st.anchor || tmp.copy(st.want).add(shift));
   for(const h of hands) if(h.side) h.grip.getWorldQuaternion(mine[h.side].mesh.quaternion);
 }
+// a little screen on the back of your left wrist: level and lives
+const watchCanvas=document.createElement('canvas'); watchCanvas.width=256; watchCanvas.height=128;
+const watchTex=new THREE.CanvasTexture(watchCanvas); watchTex.colorSpace=THREE.SRGBColorSpace;
+const watch=new THREE.Group();
+watch.add(new THREE.Mesh(new THREE.BoxGeometry(0.094,0.05,0.008),lam(0x222222)));
+const watchFace=new THREE.Mesh(new THREE.PlaneGeometry(0.086,0.043),new THREE.MeshBasicMaterial({map:watchTex,fog:false}));
+watchFace.position.z=0.0045; watch.add(watchFace);
+// sits on the back of the wrist, reading across it when you look at the back of your hand
+watch.position.set(-0.04,0,0.075);
+watch.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,-1),new THREE.Vector3(-1,0,0)));
+watch.visible=false;
+let watchKey='';
+function drawWatch(level,lives){
+  const g=watchCanvas.getContext('2d');
+  g.fillStyle='#0c0c10'; g.fillRect(0,0,256,128);
+  g.fillStyle='#ffd34a'; g.font='bold 30px sans-serif'; g.textAlign='center'; g.fillText('LEVEL '+level,128,38);
+  for(let i=0;i<LIVES;i++){
+    const x=60+i*68, y=84, r=15;
+    g.fillStyle=i<lives?'#ff2d45':'#3a3a40';
+    g.beginPath(); g.arc(x-r*0.55,y-r*0.3,r*0.62,Math.PI,0); g.arc(x+r*0.55,y-r*0.3,r*0.62,Math.PI,0); g.lineTo(x,y+r*1.05); g.closePath(); g.fill();
+  }
+  watchTex.needsUpdate=true;
+}
+function updateWatch(){
+  const me=S?.players.find(p=>p.id===myId), left=hands.find(h=>h.side==='left');
+  const show=!!(S && me && left && renderer.xr.isPresenting && S.mode==='horror' && S.phase!=='lobby' && me.role!=='monster');
+  watch.visible=show; if(!show) return;
+  const holder=armsOn()?mine.left.mesh:left.grip;
+  if(watch.parent!==holder) holder.add(watch);
+  const key=S.level+'/'+me.lives;
+  if(key!==watchKey){ watchKey=key; drawWatch(S.level+1,me.lives); }
+}
 function showArms(on){
   for(const h of hands){ h.grip.children[0].visible=!on; if(h.side) mine[h.side].mesh.visible=on; }
   const right=!on && hands.find(h=>h.side==='right'), holder=right?right.c:camera;
@@ -1481,7 +1694,14 @@ function placeAt(s){
 }
 // look into the park from wherever you start; everywhere else, look north
 function faceStart(s){
-  const yaw = L.tag ? Math.atan2(-((L.w-1)*CELL/2-s.x), -((L.h-1)*CELL/2-s.z)) : 0;
+  let yaw = L.tag ? Math.atan2(-((L.w-1)*CELL/2-s.x), -((L.h-1)*CELL/2-s.z)) : 0;
+  if(!L.tag){ // horror levels: face the longest open corridor, not a wall
+    let best=-1;
+    for(const [dx,dz] of [[0,-1],[1,0],[-1,0],[0,1]]){
+      let n=0; while(n<20 && !isWall(cellOf(s.x)+dx*(n+1),cellOf(s.z)+dz*(n+1))) n++;
+      if(n>best){ best=n; yaw=Math.atan2(-dx,-dz); }
+    }
+  }
   turn(yaw-localPose().ry); placeAt(s);
 }
 function turn(angle){
@@ -1494,7 +1714,7 @@ function hostAction(a){
   if(!isHost || G.phase==='play') return;
   if(a==='start') startRound();
   if(a==='mode') G.mode=MODES[(MODES.findIndex(m=>m[0]===G.mode)+1)%MODES.length][0];
-  if(a==='level') G.level=(G.level+1)%HORROR_MAPS;
+  if(a==='restart') G.level=0;
   if(a==='tagmap'){ const all=['rotate',...TAG_MAPS]; G.tagMap=all[(all.indexOf(G.tagMap)+1)%all.length]; }
 }
 function toggleTorch(){ torchOn=!torchOn; torch.intensity=torchOn && !L?.bright?45:0; }
@@ -1635,7 +1855,9 @@ function drawMenu(){
     } else if(isHost){
       button(G.phase==='play'?'End round':'Start round',40,90,460,80,()=>{ if(G.phase==='play') goLobby(); else { closeMenu(); startRound(); } },'go');
       button('Mode: '+MODES.find(m=>m[0]===G.mode)[1],524,90,460,80,()=>change('mode'),'mode');
-      button('Map: '+(G.mode==='tag'?tagLabel():LEVELS[G.level].name),40,186,460,80,()=>change(G.mode==='tag'?'tagmap':'level'),'map');
+      if(G.mode==='tag') button('Map: '+tagLabel(),40,186,460,80,()=>change('tagmap'),'map');
+      else text('Level '+(G.level+1)+': '+LEVELS[HORROR_LEVELS[G.level]].name,270,236,34,'#ffd34a');
+      if(G.mode==='horror' && G.level>0) button('Back to level 1',524,186,460,80,()=>change('restart'),'restart');
       if(G.mode==='monster'){
         const ids=['random',...G.players.keys()].filter(id=>!G.players.get(id)?.bot);
         button('Monster: '+(G.players.get(G.who)?.name||'Random'),524,186,460,80,()=>{ G.who=ids[(ids.indexOf(G.who)+1)%ids.length]; $('who').value=G.who; },'who');
@@ -1736,6 +1958,7 @@ renderer.setAnimationLoop(()=>{
   const now=performance.now(), dt=Math.min(0.05,(now-last)/1000); last=now;
   controls(dt);
   updateMe(dt,now);
+  updateWatch();
   const k=Math.min(1,dt*12);
   for(const a of avatars.values()){
     a.g.position.lerp(a.to,k);
@@ -1745,14 +1968,16 @@ renderer.setAnimationLoop(()=>{
   let threat=Infinity;
   if(S && L){
     camera.getWorldPosition(headPos);
-    if(monsterMesh && S.monster){
-      const m=S.monster;
+    (S.monsters||[]).forEach((m,i)=>{
+      const mm=monsterMeshes[i]; if(!mm) return;
       tmp.set(m.x,0,m.z);
-      const statue=L.monster==='watcher';
-      if(!statue || monsterMesh.position.distanceTo(tmp)>0.02){ monsterMesh.position.lerp(tmp,k); monsterMesh.rotation.y=m.ry; }
-      animateMonster(monsterMesh,dt,now,headPos,statue);
-      threat=dist(m.x,m.z,headPos.x,headPos.z);
-    }
+      const statue=m.type==='watcher', d=mm.position.distanceTo(tmp);
+      if(d>4) mm.position.copy(tmp); // it teleported
+      else if(!statue || d>0.02) mm.position.lerp(tmp,k);
+      if(!statue || d>0.02) mm.rotation.y=m.ry;
+      animateMonster(mm,dt,now,headPos,statue);
+      threat=Math.min(threat,dist(m.x,m.z,headPos.x,headPos.z));
+    });
     for(const a of avatars.values()) if(a.isMon && a.g.visible) animateMonster(a.g,dt,now,headPos,false);
     const hunter=S.players.find(p=>p.role==='monster' && p.id!==myId);
     if(hunter) threat=dist(hunter.x,hunter.z,headPos.x,headPos.z);
@@ -1772,7 +1997,6 @@ renderer.setAnimationLoop(()=>{
 
 /* ================= page buttons and keys ================= */
 MODES.forEach(([v,n])=>$('mode').add(new Option(n,v)));
-LEVELS.slice(0,HORROR_MAPS).forEach((l,i)=>$('level').add(new Option('Level '+(i+1)+': '+l.name,i)));
 $('name').value=localStorage.getItem('ll-name')||'';
 FURS.forEach(([n],i)=>$('fur').add(new Option(n,i)));
 $('fur').value=myFur();
@@ -1784,7 +2008,7 @@ $('create').onclick=()=>{ startAudio(); createRoom(); };
 $('join').onclick=()=>{ startAudio(); joinRoom(); };
 $('leave').onclick=()=>lostRoom('You left the room.');
 $('mode').onchange=e=>{ if(G.phase!=='play') G.mode=e.target.value; };
-$('level').onchange=e=>{ if(G.phase!=='play') G.level=+e.target.value; };
+$('restart').onclick=()=>change('restart');
 $('tagmap').add(new Option('New map each round','rotate'));
 TAG_MAPS.forEach(i=>$('tagmap').add(new Option(LEVELS[i].name,i)));
 $('tagmap').onchange=e=>{ G.tagMap=e.target.value==='rotate'?'rotate':+e.target.value; };
@@ -1839,7 +2063,6 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyF') toggleTorch();
   if(e.code==='Enter') hostAction('start');
   if(e.code==='KeyM') hostAction('mode');
-  if(e.code==='KeyL') hostAction('level');
   if(e.code==='Escape') showLobby(true);
 });
 addEventListener('keyup',e=>keysDown[e.code]=false);
