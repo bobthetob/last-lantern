@@ -31,6 +31,7 @@
 
   <div class="box" id="joinBox">
     <label>Your name<br><input id="name" maxlength="12" placeholder="Player"></label><br>
+    <label>Fur colour: <select id="fur"></select></label><br>
     <button id="create">Create room</button><br>
     <input id="joinCode" maxlength="4" placeholder="CODE" autocapitalize="characters" size="6">
     <button id="join">Join room</button>
@@ -299,9 +300,28 @@ function defaultFace(monster){
     } else { g.lineWidth=10; g.strokeStyle='#222'; g.beginPath(); g.arc(128,150,50,0.4,2.7); g.stroke(); }
   });
 }
-const DEFAULT_FACES = { player:defaultFace(false), monster:defaultFace(true) };
+function monkeyFace(){
+  return tex(256,(g)=>{
+    g.fillStyle='#d9b08a';
+    g.beginPath(); g.ellipse(86,104,64,70,0,0,7); g.fill();
+    g.beginPath(); g.ellipse(170,104,64,70,0,0,7); g.fill();
+    g.beginPath(); g.ellipse(128,176,98,74,0,0,7); g.fill();
+    g.fillStyle='rgba(120,70,40,.25)'; g.beginPath(); g.ellipse(128,182,70,44,0,0,7); g.fill(); // muzzle shading
+    for(const x of [92,164]){
+      g.fillStyle='#fff'; g.beginPath(); g.ellipse(x,108,22,24,0,0,7); g.fill();
+      g.fillStyle='#3a2414'; g.beginPath(); g.arc(x,112,15,0,7); g.fill();
+      g.fillStyle='#000'; g.beginPath(); g.arc(x,112,8,0,7); g.fill();
+      g.fillStyle='#fff'; g.beginPath(); g.arc(x-5,106,5,0,7); g.fill();
+    }
+    g.fillStyle='#4a2c1a'; for(const x of [116,140]){ g.beginPath(); g.ellipse(x,166,7,5,0,0,7); g.fill(); }
+    g.strokeStyle='#4a2c1a'; g.lineWidth=7; g.lineCap='round';
+    g.beginPath(); g.moveTo(92,198); g.quadraticCurveTo(128,228,164,198); g.stroke();
+  });
+}
+const DEFAULT_FACES = { player:monkeyFace(), monster:defaultFace(true) };
 function faceMaterial(t){ return new THREE.MeshLambertMaterial({map:t, emissive:0x444444, emissiveMap:t}); }
 const playerFaceMat = faceMaterial(DEFAULT_FACES.player), monsterFaceMat = faceMaterial(DEFAULT_FACES.monster);
+playerFaceMat.alphaTest = 0.5;
 const scareMat = new THREE.MeshBasicMaterial({map:DEFAULT_FACES.monster, depthTest:false, fog:false});
 const faces = { player:null, monster:null }, faceTex = { player:null, monster:null };
 function setFace(kind,data){
@@ -380,42 +400,261 @@ function sign(big,small,x,y,z){
 /* ----- characters ----- */
 const lam = c => new THREE.MeshLambertMaterial({color:c});
 function part(g,geo,mat,x,y,z,rz=0){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.z=rz; g.add(m); return m; }
-function head(g,size,mat,faceMat,y,z=0){
+// The picture is wrapped over the front of a rounded head
+function faceCap(rx,ry,rz){
+  const rings=8, seg=28, pos=[], uv=[], index=[];
+  for(let i=0;i<=rings;i++) for(let j=0;j<=seg;j++){
+    const d=i/rings*0.93, a=j/seg*Math.PI*2, cx=Math.cos(a)*d, cy=Math.sin(a)*d;
+    pos.push(cx*rx*1.015, cy*ry*1.015, -Math.sqrt(1-d*d)*rz*1.015);
+    uv.push(0.5-cx/1.86, 0.5+cy/1.86);
+  }
+  for(let i=0;i<rings;i++) for(let j=0;j<seg;j++){
+    const a=i*(seg+1)+j, b=a+seg+1;
+    index.push(a,a+1,b, a+1,b+1,b);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(index); geo.computeVertexNormals(); return geo;
+}
+function head(g,[rx,ry,rz],mat,faceMat,y,z=0){
   const h=new THREE.Group(); h.position.set(0,y,z); g.add(h);
-  part(h,new THREE.BoxGeometry(size,size*1.15,size),mat,0,0,0);
-  const f=part(h,new THREE.PlaneGeometry(size*0.94,size*1.08),faceMat,0,0,-size/2-0.005); f.rotation.y=Math.PI;
+  part(h,new THREE.SphereGeometry(1,18,14),mat,0,0,0).scale.set(rx,ry,rz);
+  part(h,faceCap(rx,ry,rz),faceMat,0,0,0);
   return h;
+}
+function spike(parent,from,to,r,mat){ // a cone from one point to another
+  const a=new THREE.Vector3(...from), v=new THREE.Vector3(...to).sub(a);
+  const m=new THREE.Mesh(new THREE.ConeGeometry(r,v.length(),6),mat);
+  m.position.copy(v).multiplyScalar(0.5).add(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()); parent.add(m);
 }
 function nameTag(text){
   const t=tex(256,(g)=>{ g.font='bold 40px sans-serif'; g.textAlign='center'; g.fillStyle='#fff'; g.fillText(text,128,140); });
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true})); s.scale.set(1,1,1); return s;
 }
-function makePlayer(name){
-  const g=new THREE.Group(), skin=lam(0x8a6d58), shirt=new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL(Math.random(),.6,.4)});
-  const body=part(g,new THREE.CapsuleGeometry(0.22,0.6,3,8),shirt,0,1.0,0);
-  const hd=head(g,0.34,skin,playerFaceMat,1.6);
-  const hands=[0,1].map(()=>part(scene,new THREE.SphereGeometry(0.09,8,6),skin,0,-5,0));
-  const tag=nameTag(name); tag.position.y=2.05; g.add(tag);
-  scene.add(g); return {g,body,head:hd,hands,shirt,tag};
+/* ----- monkeys (players) ----- */
+const FURS = [['Brown',0x7a4a2a],['Dark brown',0x3e2a1e],['Ginger',0xc0662a],['Grey',0x8c8c8c],['Black',0x232326],['White',0xe6e1d6],
+  ['Blue',0x3a6ad8],['Red',0xc23a3a],['Green',0x3aa04a],['Purple',0x8a4ac8],['Pink',0xe87ab0],['Gold',0xd8a82a]];
+const furIndex = v => Number.isInteger(v) && v>=0 && v<FURS.length ? v : 0;
+const myFur = () => furIndex(parseInt(localStorage.getItem('ll-fur')));
+const furTex = (()=>{
+  const t=tex(128,(g,s)=>{
+    g.fillStyle='#fff'; g.fillRect(0,0,s,s); g.lineCap='round';
+    for(let i=0;i<1600;i++){
+      const x=Math.random()*s, y=Math.random()*s, l=4+Math.random()*8;
+      g.strokeStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${0.06+Math.random()*0.2})`; g.lineWidth=1+Math.random()*1.5;
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x+(Math.random()-.5)*4,y+l); g.stroke();
+    }
+  });
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3); return t;
+})();
+const furMat = c => new THREE.MeshLambertMaterial({map:furTex, color:c});
+const skinMat = lam(0xd9b08a), palmMat = lam(0x5a3a28);
+const PUP=new THREE.Vector3(0,1,0), NEGZ=new THREE.Vector3(0,0,-1);
+const GEO = {
+  ball:new THREE.SphereGeometry(1,16,12), tube:new THREE.CylinderGeometry(1,1,1,10), finger:new THREE.CapsuleGeometry(0.011,0.034,3,6),
+  ear:new THREE.CylinderGeometry(1,1,1,16),
+  torso:new THREE.LatheGeometry([[0,0.27],[0.12,0.29],[0.17,0.37],[0.17,0.48],[0.15,0.58],[0.09,0.66],[0,0.68]].map(([x,y])=>new THREE.Vector2(x,y)),18),
+  tail:new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0,0,0],[0,-0.06,0.15],[0,0.02,0.32],[0,0.2,0.36],[0,0.27,0.24],[0,0.2,0.17],[0,0.15,0.23]].map(v=>new THREE.Vector3(...v))),40,0.024,7),
+};
+// a limb from point A to point B
+function setLimb(m,A,B,r){
+  const v=new THREE.Vector3().subVectors(B,A), len=v.length()||1e-3;
+  m.position.addVectors(A,B).multiplyScalar(0.5); m.scale.set(r,len,r); m.quaternion.setFromUnitVectors(PUP,v.divideScalar(len));
+}
+function blob(parent,mat,x,y,z,sx,sy,sz){ const m=part(parent,GEO.ball,mat,x,y,z); m.scale.set(sx,sy,sz); return m; }
+// a monkey hand with the fingers pointing along -z
+function monkeyHand(fur,side){
+  const g=new THREE.Group();
+  blob(g,fur,0,0.004,0, 0.045,0.032,0.052);
+  blob(g,palmMat,0,-0.016,-0.004, 0.039,0.014,0.044);
+  for(let i=0;i<4;i++){ const f=part(g,GEO.finger,palmMat,(i-1.5)*0.02,-0.01,-0.064); f.rotation.x=-Math.PI/2-0.55; }
+  const th=part(g,GEO.finger,palmMat,-side*0.045,-0.012,-0.022); th.rotation.set(-Math.PI/2-0.3,0,side*0.9);
+  return g;
+}
+const myHandFur = furMat(FURS[myFur()][1]);
+// built for a monkey whose eyes are 0.8 m up; scaled to fit each player
+function makePlayer(name,fur){
+  const g=new THREE.Group(), b=new THREE.Group(), f=furMat(FURS[furIndex(fur)][1]); g.add(b);
+  part(b,GEO.torso,f,0,0,0).scale.z=0.85;
+  blob(b,skinMat,0,0.45,-0.12, 0.11,0.13,0.05);                       // belly
+  for(const s of [-1,1]) blob(b,f,s*0.16,0.6,0, 0.075,0.07,0.075);     // shoulders
+  const legs=[];
+  for(const s of [-1,1]){
+    const hip=new THREE.Group(); hip.position.set(s*0.09,0.32,0); b.add(hip);
+    const knee=new THREE.Vector3(s*0.03,-0.14,-0.08), foot=new THREE.Vector3(s*0.03,-0.29,0.0);
+    setLimb(part(hip,GEO.tube,f,0,0,0),new THREE.Vector3(),knee,0.055);
+    blob(hip,f,knee.x,knee.y,knee.z, 0.05,0.05,0.05);
+    setLimb(part(hip,GEO.tube,f,0,0,0),knee,foot,0.045);
+    blob(hip,palmMat,foot.x,foot.y+0.01,foot.z-0.04, 0.045,0.022,0.075);
+    legs.push(hip);
+  }
+  const tail=new THREE.Group(); tail.position.set(0,0.33,0.13); b.add(tail); part(tail,GEO.tail,f,0,0,0);
+  const hd=head(b,[0.17,0.16,0.18],f,playerFaceMat,0.8);
+  blob(hd,f,0,0.112,-0.112, 0.15,0.035,0.06);                           // brow
+  for(const s of [-1,1]){
+    const ear=part(hd,GEO.ear,f,s*0.17,0.02,0.02); ear.scale.set(0.065,0.025,0.065); ear.rotation.z=Math.PI/2;
+    const inner=part(hd,GEO.ear,skinMat,s*0.184,0.02,0.02); inner.scale.set(0.045,0.01,0.045); inner.rotation.z=Math.PI/2;
+  }
+  // arms live in the world, so they can reach where the player's real hands are
+  const armsGroup=new THREE.Group(); scene.add(armsGroup);
+  const arms=[-1,1].map(side=>{
+    const A={side, upper:part(armsGroup,GEO.tube,f,0,0,0), lower:part(armsGroup,GEO.tube,f,0,0,0),
+      elbow:part(armsGroup,GEO.ball,f,0,0,0), hand:monkeyHand(f,side), to:new THREE.Vector3(), has:false, seen:false};
+    A.elbow.scale.setScalar(0.045); armsGroup.add(A.hand); return A;
+  });
+  const tag=nameTag(name); tag.position.y=1.15; g.add(tag);
+  scene.add(g);
+  return {g, body:b, head:hd, legs, tail, arms, armsGroup, tag, fur:f, furIdx:furIndex(fur), k:1, extra:0, walk:0, speed:0, pitch:0, last:null};
+}
+const IK = { S:new THREE.Vector3(), E:new THREE.Vector3(), P:new THREE.Vector3(), D:new THREE.Vector3(), T:new THREE.Vector3() };
+function updateMonkey(a,dt,now){
+  a.g.updateMatrixWorld(true);
+  const t=now/1000;
+  if(!a.last) a.last=a.g.position.clone();
+  const moved=Math.hypot(a.g.position.x-a.last.x, a.g.position.z-a.last.z); a.last.copy(a.g.position);
+  a.speed+=(Math.min(moved/Math.max(dt,1e-3),5)-a.speed)*Math.min(1,dt*6);
+  a.walk+=dt*(2+a.speed*5);
+  const sw=Math.min(1,a.speed/2);
+  a.legs.forEach((l,i)=>l.rotation.x=Math.sin(a.walk+i*Math.PI)*0.7*sw);
+  a.tail.rotation.set(Math.sin(t*1.3+a.walk*0.2)*0.15, 0, Math.sin(t*1.9)*0.35);
+  a.body.rotation.z=Math.sin(a.walk)*0.06*sw;
+  a.head.rotation.x+=(Math.max(-0.8,Math.min(0.8,a.pitch))-a.head.rotation.x)*Math.min(1,dt*10);
+  const {S,E,P,D,T}=IK, len=0.36*Math.max(1,a.k*0.8);
+  for(const A of a.arms){
+    a.body.localToWorld(S.set(A.side*0.16,0.62,0));
+    if(A.has) A.hand.position.lerp(A.to,Math.min(1,dt*16));
+    else A.hand.position.lerp(a.g.localToWorld(T.set(A.side*0.26*a.k, a.extra+0.1*a.k, (-0.05+Math.sin(a.walk+A.side)*0.14*sw)*a.k)), Math.min(1,dt*8));
+    T.copy(A.hand.position);
+    const d=Math.max(0.02,S.distanceTo(T)), stretch=Math.max(1,d/(len*2)), la=len*stretch;
+    D.subVectors(T,S).divideScalar(d);
+    // elbows point outwards, back and down
+    a.g.localToWorld(P.set(A.side*0.7*a.k, 0.25*a.k, 0.45*a.k)).sub(S);
+    P.addScaledVector(D,-P.dot(D)); if(P.lengthSq()<1e-6) P.set(0,-1,0); P.normalize();
+    const x=d/2, h=Math.sqrt(Math.max(0,la*la-x*x));
+    E.copy(S).addScaledVector(D,x).addScaledVector(P,h);
+    setLimb(A.upper,S,E,0.048*Math.min(a.k,1.3)); setLimb(A.lower,E,T,0.04*Math.min(a.k,1.3));
+    A.elbow.position.copy(E);
+    A.hand.quaternion.setFromUnitVectors(NEGZ, D.subVectors(T,E).normalize());
+  }
+}
+// Monsters are built from jointed limbs so that they can move
+const UP=new THREE.Vector3(0,1,0);
+function bone(parent,[x,y,z],r1,r2,mat){ // a limb from the joint to a point
+  const v=new THREE.Vector3(x,y,z), m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,v.length(),6),mat);
+  m.position.copy(v).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP,v.clone().normalize()); parent.add(m);
+  return m;
+}
+function joint(parent,x,y,z){ const j=new THREE.Group(); j.position.set(x,y,z); parent.add(j); return j; }
+function claws(parent,at,dir,mat){
+  for(const a of [-1,0,1]){ const f=joint(parent,...at); bone(f,[a*0.07,dir[1]*0.22,dir[2]*0.22],0.018,0.002,mat); }
 }
 function makeMonster(type){
-  const g=new THREE.Group(); let headSize=0.55, hy;
+  const g=new THREE.Group(), body=joint(g,0,0,0), legs=[], arms=[]; let skull;
+  const bonewhite=lam(0xd8d0b8);
   if(type==='crawler'){
     const m=lam(0x6d5a55);
-    part(g,new THREE.SphereGeometry(0.45,10,8),m,0,0.65,0.25).scale.set(1,0.7,1.6);
-    for(const s of [-1,1]) for(const z of [-0.2,0.35,0.85]){ part(g,new THREE.CylinderGeometry(0.05,0.04,0.85,6),m,s*0.55,0.65,z,s*0.9); part(g,new THREE.CylinderGeometry(0.04,0.02,0.6,6),m,s*0.9,0.3,z,-s*0.25); }
-    hy=0.85; head(g,headSize,m,monsterFaceMat,hy,-0.55);
+    part(body,new THREE.SphereGeometry(0.42,10,8),m,0,0.65,0.3).scale.set(1,0.65,1.7);
+    for(let i=0;i<5;i++) part(body,new THREE.ConeGeometry(0.06,0.25,5),bonewhite,0,0.95,-0.1+i*0.2); // spine
+    let n=0;
+    for(const s of [-1,1]) for(const z of [-0.2,0.35,0.85]){
+      const hip=joint(body,s*0.3,0.65,z), knee=[s*0.42,0.42,0];
+      bone(hip,knee,0.06,0.04,m);
+      const shin=joint(hip,...knee); bone(shin,[s*0.34,-1.05,0],0.045,0.012,m);
+      legs.push({hip,shin,side:s,offset:(n++%2)*Math.PI});
+    }
+    skull=head(body,[0.4,0.27,0.3],m,monsterFaceMat,0.82,-0.62);
+    for(const s of [-1,1]){
+      spike(skull,[s*0.24,0.17,0],[s*0.5,0.38,0.05],0.08,bonewhite); spike(skull,[s*0.47,0.36,0.05],[s*0.4,0.56,-0.12],0.04,bonewhite);
+      spike(skull,[s*0.22,-0.16,-0.18],[s*0.3,-0.36,-0.3],0.05,bonewhite); spike(skull,[s*0.3,-0.35,-0.3],[s*0.08,-0.42,-0.4],0.03,bonewhite);
+    }
   } else {
-    const tall=type==='tall', m=lam(tall?0x151515:0xbdbdb5), h=tall?1.7:1.25;
-    part(g,new THREE.CylinderGeometry(0.16,0.12,h*0.55,8),m,0,h*0.95,0);
-    for(const s of [-1,1]){ part(g,new THREE.CylinderGeometry(0.07,0.04,h*0.7,6),m,s*0.13,h*0.35,0); part(g,new THREE.CylinderGeometry(0.045,0.02,h*0.85,6),m,s*0.33,h*0.82,0,s*0.22); }
-    hy=h*1.22+0.2; head(g,headSize,m,monsterFaceMat,hy+0.05);
+    const tall=type==='tall', m=lam(tall?0x1c1a1a:0xbdbdb5), h=tall?1.7:1.25, hipY=h*0.68;
+    const torso=joint(body,0,hipY,0), chest=h*0.55;
+    bone(torso,[0,chest,0],0.1,0.19,m);
+    for(let i=0;i<4;i++) for(const s of [-1,1]) bone(joint(torso,0,chest*(0.45+i*0.13),-0.12),[s*0.19,-0.03,0.03],0.015,0.008,bonewhite); // ribs
+    for(const s of [-1,1]){
+      const hip=joint(body,s*0.13,hipY,0); bone(hip,[0,-hipY/2,-0.04],0.075,0.055,m);
+      const shin=joint(hip,0,-hipY/2,-0.04); bone(shin,[0,-hipY/2,0.04],0.055,0.03,m);
+      legs.push({hip,shin,side:s,offset:s>0?0:Math.PI});
+      const shoulder=joint(torso,s*0.25,chest,0), elbow=[s*0.08,-h*0.45,0];
+      bone(shoulder,elbow,0.055,0.04,m);
+      const fore=joint(shoulder,...elbow); bone(fore,[0,-h*0.48,-0.03],0.04,0.022,m);
+      claws(fore,[0,-h*0.48,-0.03],[0,-1,-0.45],bonewhite);
+      arms.push({shoulder,fore,side:s});
+    }
+    if(tall){
+      skull=head(torso,[0.26,0.37,0.27],m,monsterFaceMat,chest+0.4);
+      spike(skull,[0,-0.28,-0.08],[0,-0.62,-0.16],0.13,m);
+      for(const s of [-1,1]){
+        bone(joint(skull,s*0.12,0.3,0),[s*0.26,0.34,0.04],0.04,0.025,bonewhite);
+        spike(skull,[s*0.38,0.64,0.04],[s*0.66,0.86,0],0.03,bonewhite);
+        spike(skull,[s*0.38,0.64,0.04],[s*0.34,0.98,0.02],0.03,bonewhite);
+        spike(skull,[s*0.26,0.48,0.02],[s*0.5,0.52,-0.08],0.025,bonewhite);
+      }
+    } else {
+      skull=head(torso,[0.23,0.43,0.25],m,monsterFaceMat,chest+0.46);
+      bone(joint(torso,0,chest,0),[0,0.1,0],0.07,0.06,m); // thin neck
+    }
   }
-  scene.add(g); g.userData.type=type; return g;
+  g.userData={type, rig:{body,legs,arms,skull,torso:arms[0]?.shoulder.parent, walk:0, speed:0, next:0,
+    last:null, pose:[0,0,0,0], aim:[0,0,0,0], still:0}};
+  scene.add(g); return g;
+}
+// statue = the watcher: it holds whatever shape it was in when you looked
+function animateMonster(g,dt,now,viewer,statue){
+  const R=g.userData.rig, type=g.userData.type, t=now/1000;
+  if(!R.last) R.last=g.position.clone();
+  const moved=Math.hypot(g.position.x-R.last.x,g.position.z-R.last.z); R.last.copy(g.position);
+  R.speed+=(Math.min(moved/Math.max(dt,0.001),6)-R.speed)*Math.min(1,dt*8);
+  const moving=R.speed>0.15, near=dist(g.position.x,g.position.z,viewer.x,viewer.z);
+  if(statue && !moving){
+    R.still+=dt;
+    if(R.still>3.5 && R.still<100){ R.still=100; R.skull.rotation.z=(Math.random()<0.5?-1:1)*1.1; } // one sudden head snap
+    return;
+  }
+  R.still=0;
+  // twitches: snap to a strange new pose every so often (the watcher does it like stop motion)
+  if(t>R.next){
+    R.next=t+(statue?0.22:0.4+Math.random()*1.6);
+    const big=Math.random()<0.25||statue;
+    R.aim=[(Math.random()-.5)*(big?1.6:0.3), (Math.random()-.5)*(big?1.4:0.4), Math.random()-.5, Math.random()-.5];
+  }
+  const snap=statue?1:Math.min(1,dt*22);
+  R.pose=R.pose.map((v,i)=>v+(R.aim[i]-v)*snap);
+  R.walk+=dt*(type==='crawler'?3+R.speed*7:1.2+R.speed*3.2);
+  // the head follows you
+  const turnTo=Math.atan2(-(viewer.x-g.position.x),-(viewer.z-g.position.z))-g.rotation.y;
+  const look=near<12 ? Math.max(-1.3,Math.min(1.3,Math.atan2(Math.sin(turnTo),Math.cos(turnTo)))) : 0;
+  R.skull.rotation.set(R.pose[2]*0.5, look+R.pose[1]*0.5, R.pose[0]);
+  const reach=near<6 ? 1-near/6 : 0, swing=moving?1:0.12;
+  if(type==='crawler'){
+    R.body.position.set(Math.sin(t*31)*0.012, Math.sin(R.walk*2)*0.05*swing-reach*0.1, 0);
+    R.body.rotation.set(reach*0.25, 0, Math.sin(R.walk)*0.09*swing+R.pose[3]*0.12);
+    for(const leg of R.legs){
+      const a=R.walk+leg.offset;
+      leg.hip.rotation.set(0, Math.sin(a)*0.55*swing*leg.side, Math.max(0,Math.cos(a))*0.45*swing*leg.side);
+      leg.shin.rotation.z=Math.sin(a*2)*0.25*swing*leg.side;
+    }
+  } else {
+    const tall=type==='tall';
+    R.torso.rotation.set(-0.15-reach*0.45+Math.sin(t*1.7)*0.05, R.pose[3]*0.3, Math.sin(R.walk)*(tall?0.16:0.06)+R.pose[0]*0.12);
+    R.body.position.y=Math.abs(Math.sin(R.walk))*0.06*swing;
+    for(const leg of R.legs){
+      const a=R.walk+leg.offset;
+      leg.hip.rotation.x=Math.sin(a)*(tall?0.6:0.45)*swing;
+      leg.shin.rotation.x=-Math.max(0,Math.cos(a))*0.9*swing;
+    }
+    for(const A of R.arms){
+      const dangle=Math.sin(R.walk*0.9+A.side)*0.3+Math.sin(t*2.3+A.side*2)*0.08;
+      A.shoulder.rotation.set(dangle*(1-reach)+reach*1.55+(statue?R.pose[2+(A.side>0)]*1.8:0), 0, A.side*(0.1+Math.abs(R.pose[1])*0.3));
+      A.fore.rotation.x=0.25+reach*0.2+Math.sin(t*9+A.side)*0.08+Math.max(0,R.pose[3]*A.side);
+    }
+  }
 }
 const avatars = new Map();
 let monsterMesh = null;
-function removeAvatar(id){ const a=avatars.get(id); if(!a) return; scene.remove(a.g, ...(a.hands||[])); avatars.delete(id); }
+function removeAvatar(id){ const a=avatars.get(id); if(!a) return; scene.remove(a.g); if(a.armsGroup) scene.remove(a.armsGroup); a.fur?.dispose(); avatars.delete(id); }
 function clearAvatars(){ [...avatars.keys()].forEach(removeAvatar); if(monsterMesh){ scene.remove(monsterMesh); monsterMesh=null; } }
 
 /* ----- HUD and jump scare ----- */
@@ -432,7 +671,8 @@ function setHud(lines){
   lines.forEach((s,i)=>{ g.font=(i?'32px':'bold 44px')+' sans-serif'; g.fillStyle=i?'#ddd':'#fff'; g.fillText(s,384,56+i*54); });
   hudTex.needsUpdate=true;
 }
-const scareFace=new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.8), scareMat);
+const scareFace=new THREE.Mesh(faceCap(0.36,0.45,0.16), scareMat);
+scareFace.rotation.y=Math.PI;
 scareFace.position.set(0,0,-0.6); scareFace.renderOrder=9; scareFace.visible=false; camera.add(scareFace);
 let scareT=0;
 
@@ -482,7 +722,7 @@ function createRoom(tries=0){
   p.on('open',()=>{
     if(pending!==p) return;
     leaveRoom(); busy(false); peer=p;
-    isHost=true; myId='host'; addPlayer('host', myName()); enterRoom(code);
+    isHost=true; myId='host'; addPlayer('host', myName(), false, myFur()); enterRoom(code);
     buildLevel(LOBBY); placeAt(L.spawns[0]); faceStart(L.spawns[0]); tickTimer=setInterval(hostTick, 50);
   });
   p.on('connection', c=>{
@@ -506,7 +746,7 @@ function joinRoom(typed){
   pendingTimer=setTimeout(()=>failJoin(p,'No answer. Check the code, or try the same Wi-Fi.'), 15000);
   p.on('open',()=>{
     conn=p.connect(ROOM_PREFIX+code, {reliable:true});
-    conn.on('open',()=>conn.send({t:'hello', name:myName()}));
+    conn.on('open',()=>conn.send({t:'hello', name:myName(), fur:myFur()}));
     conn.on('data', m=>{
       if(m.t==='welcome' && pending===p){
         leaveRoom(); busy(false); peer=p; hostConn=conn; myId=m.id;
@@ -554,7 +794,7 @@ function onClientMsg(c,m){
   if(!m || typeof m!=='object') return;
   if(m.t==='hello'){
     if(G.players.size>=MAX_PLAYERS){ c.send({t:'full'}); return; }
-    conns.set(c.peer,c); addPlayer(c.peer, String(m.name||'Player').slice(0,12));
+    conns.set(c.peer,c); addPlayer(c.peer, String(m.name||'Player').slice(0,12), false, furIndex(m.fur));
     c.send({t:'welcome', id:c.peer});
     for(const who of ['player','monster']) if(faces[who]) c.send({t:'face', who, data:faces[who]});
     return;
@@ -562,8 +802,10 @@ function onClientMsg(c,m){
   const p=G.players.get(c.peer); if(!p) return;
   if(m.t==='pose' && (G.phase!=='play' || m.round===G.round) && Array.isArray(m.p)){
     p.x=num(m.p[0],p.x); p.h=num(m.p[1],1.6); p.z=num(m.p[2],p.z); p.ry=num(m.ry); p.y=Math.max(0,Math.min(6,num(m.y)));
-    p.hands=(Array.isArray(m.hands)?m.hands:[]).slice(0,2).map(a=>[0,1,2].map(i=>num(a?.[i],-5)));
+    p.hands=(Array.isArray(m.hands)?m.hands:[]).slice(0,2).map(a=>Array.isArray(a)?[0,1,2].map(i=>num(a[i],0)):null);
+    p.rx=Math.max(-1.5,Math.min(1.5,num(m.rx)));
   }
+  if(m.t==='fur') p.fur=furIndex(m.fur);
   if(m.t==='face') hostFace(c.peer, m.code, m.data, m.who).then(msg=>c.send({t:'faceResult', msg}));
 }
 async function hostFace(id, code, data, who){
@@ -581,9 +823,9 @@ async function hostFace(id, code, data, who){
 
 /* ================= host game logic ================= */
 const G = { phase:'lobby', mode:'horror', level:0, round:0, players:new Map(), keys:[], exitOpen:false, timer:0, result:'', it:null, immune:0, monster:null, grace:0, who:'random' };
-function addPlayer(id,name,bot=false){
+function addPlayer(id,name,bot=false,fur=Math.floor(Math.random()*FURS.length)){
   const s=L?rand(L.spawns):{x:0,z:0};
-  G.players.set(id,{id,name,bot,x:s.x,z:s.z,h:1.6,ry:0,hands:[],role:G.phase==='play'?'ghost':'survivor'});
+  G.players.set(id,{id,name,bot,fur,x:s.x,z:s.z,h:1.6,ry:0,rx:0,hands:[],role:G.phase==='play'?'ghost':'survivor'});
 }
 function dropPlayer(id){
   const p=G.players.get(id); if(!p) return;
@@ -615,7 +857,7 @@ function startRound(){
   }
   all.forEach((p,i)=>sendSpawn(p, p===mon ? L.mspawn : L.spawns[i%L.spawns.length]));
   if(G.mode==='tag'){ G.it=rand(all).id; G.immune=5; }
-  if(G.mode==='horror') G.monster={x:L.mspawn.x, z:L.mspawn.z, ry:0, goal:null};
+  if(G.mode==='horror') G.monster={x:L.mspawn.x, z:L.mspawn.z, ry:Math.atan2(L.mspawn.x-L.spawns[0].x, L.mspawn.z-L.spawns[0].z), goal:null};
 }
 function endRound(result){
   G.phase='over'; G.result=result; G.overT=6;
@@ -686,7 +928,7 @@ function step(dt){
   if(G.mode==='tag'){
     const it=G.players.get(G.it);
     if(it && G.immune<=0){
-      const reaches=p=>(dist(p.x,p.z,it.x,it.z)<1.1 && Math.abs((p.y||0)-(it.y||0))<1) || (it.hands||[]).some(h=>dist(p.x,p.z,h[0],h[2])<0.45 && h[1]>(p.y||0) && h[1]<(p.y||0)+1.6);
+      const reaches=p=>(dist(p.x,p.z,it.x,it.z)<1.1 && Math.abs((p.y||0)-(it.y||0))<1) || (it.hands||[]).some(h=>h && dist(p.x,p.z,h[0],h[2])<0.45 && h[1]>(p.y||0) && h[1]<(p.y||0)+1.6);
       const hit=all.find(p=>p!==it && p.role==='survivor' && reaches(p) && lineOfSight(p.x,p.z,it.x,it.z,Math.min(p.y||0,it.y||0)+0.8));
       if(hit){ G.it=hit.id; G.immune=3; }
     }
@@ -715,7 +957,7 @@ function snapshot(){
   return { phase:G.phase, mode:G.mode, level:G.level, playLevel:L.i, round:G.round, keys:G.keys, exitOpen:G.exitOpen,
     timer:Math.ceil(G.timer), result:G.result, it:G.it, grace:Math.ceil(G.grace),
     monster:G.monster && {x:G.monster.x, z:G.monster.z, ry:G.monster.ry},
-    players:[...G.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,y:p.y||0,h:p.h,ry:p.ry,hands:p.hands,role:p.role})) };
+    players:[...G.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,y:p.y||0,h:p.h,ry:p.ry,rx:p.rx||0,fur:p.fur,hands:p.hands,role:p.role})) };
 }
 let lastTick=performance.now();
 function hostTick(){
@@ -733,7 +975,7 @@ function clientTick(){
   if(now-lastHeard>10000) return lostRoom('Lost the connection to the host.');
   if(!hostConn?.open || !L) return;
   const p=localPose();
-  hostConn.send({t:'pose', round:seenRound, p:[p.x,p.h,p.z], y:p.y, ry:p.ry, hands:p.hands});
+  hostConn.send({t:'pose', round:seenRound, p:[p.x,p.h,p.z], y:p.y, ry:p.ry, rx:p.rx, hands:p.hands});
 }
 
 /* ================= showing the state (everyone) ================= */
@@ -751,21 +993,24 @@ function applyState(s){
     const isMon=p.role==='monster';
     let a=avatars.get(p.id);
     if(a && a.isMon!==isMon){ removeAvatar(p.id); a=null; }
-    if(!a){ a = isMon ? {g:makeMonster(L.monster)} : makePlayer(p.name); a.isMon=isMon; a.to=new THREE.Vector3(p.x,0,p.z); a.g.position.copy(a.to); avatars.set(p.id,a); }
+    if(!a){ a = isMon ? {g:makeMonster(L.monster)} : makePlayer(p.name,p.fur); a.isMon=isMon; a.to=new THREE.Vector3(p.x,0,p.z); a.g.position.copy(a.to); avatars.set(p.id,a); }
     a.to.set(p.x,isMon?0:p.y,p.z); a.ry=p.ry;
     const visible=p.role!=='ghost';
     a.g.visible=visible;
-    if(a.head){
-      const h=Math.max(0.6,Math.min(p.h-p.y,2.2));
-      a.body.scale.y=Math.min(1,h/1.6);
-      a.head.position.y=h; a.body.position.y=h*0.62; a.tag.position.y=h+0.45;
-      a.hands.forEach((m,i)=>{ const q=p.hands[i]; m.visible=visible&&!!q; if(q) m.position.set(...q); });
-      a.body.material.emissive.set(s.mode==='tag' && s.it===p.id ? 0xaa0000 : 0x000000);
+    if(a.arms){
+      const h=Math.max(0.5,Math.min(p.h-p.y,2.2));
+      a.k=Math.max(0.7,Math.min(1.25,h/0.8)); a.body.scale.setScalar(a.k);
+      // taller players (thumbstick or on a screen) get longer legs rather than a giant body
+      a.extra=Math.max(0,h-0.8*a.k); a.body.position.y=a.extra; a.legs.forEach(l=>l.scale.y=1+a.extra/(0.31*a.k)); a.tag.position.y=h+0.35; a.pitch=p.rx||0;
+      a.armsGroup.visible=visible;
+      a.arms.forEach((A,i)=>{ const q=p.hands?.[i]; A.has=!!q; if(q){ A.to.set(q[0],q[1],q[2]); if(!A.seen){ A.hand.position.copy(A.to); A.seen=true; } } });
+      if(a.furIdx!==furIndex(p.fur)){ a.furIdx=furIndex(p.fur); a.fur.color.set(FURS[a.furIdx][1]); }
+      a.fur.emissive.set(s.mode==='tag' && s.it===p.id ? 0x6a1010 : 0x000000);
     }
   }
   [...avatars.keys()].forEach(id=>{ if(!ids.has(id)) removeAvatar(id); });
   if(s.monster){
-    if(!monsterMesh || monsterMesh.userData.type!==L.monster){ if(monsterMesh) scene.remove(monsterMesh); monsterMesh=makeMonster(L.monster); monsterMesh.position.set(s.monster.x,0,s.monster.z); }
+    if(!monsterMesh || monsterMesh.userData.type!==L.monster){ if(monsterMesh) scene.remove(monsterMesh); monsterMesh=makeMonster(L.monster); monsterMesh.position.set(s.monster.x,0,s.monster.z); monsterMesh.rotation.y=s.monster.ry; }
   } else if(monsterMesh){ scene.remove(monsterMesh); monsterMesh=null; }
 
   if(me){
@@ -824,17 +1069,18 @@ for(let i=0;i<2;i++){
 /* ----- arm-swing movement ----- */
 // Tune these to change how it feels
 const saved = (k,d) => { const v=parseFloat(localStorage.getItem(k)); return Number.isFinite(v)?v:d; };
-const ARMS = { eyeHeight:saved('ll-eye2',0.7), handSize:0.08, maxSpeed:5.2, monsterSpeed:5.8, boost:1.3, gravity:9.8,
+const ARMS = { eyeHeight:saved('ll-eye2',0.7), handSize:0.08, maxSpeed:5.2, monsterSpeed:5.8, boost:1.15, gravity:9.8,
+  jumpFrom:0.9, jumpPower:1.8, maxJump:3, // push down faster than jumpFrom (metres a second) to leave the ground
   floorLetGo:0.2, wallLetGo:0.45 }; // lift your hand faster than this (metres a second) and it lets go
 const body = { y:0, drop:0, real:0, vel:new THREE.Vector3(), holding:false, history:[], needsHeight:false };
 const mine = {};
 for(const side of ['left','right']){
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(ARMS.handSize,12,10), new THREE.MeshLambertMaterial({color:0x8a6d58, emissive:0x1a120c}));
+  const mesh=monkeyHand(myHandFur, side==='left'?-1:1); mesh.scale.setScalar(1.15);
   mesh.visible=false; scene.add(mesh);
   mine[side]={mesh, anchor:null, normal:new THREE.Vector3(), want:new THREE.Vector3()};
 }
 const armsOn = () => $('move').value==='arms' && renderer.xr.isPresenting;
-function letGo(){ mine.left.anchor=mine.right.anchor=null; body.vel.set(0,0,0); body.history=[]; body.holding=false; }
+function letGo(){ mine.left.anchor=mine.right.anchor=null; mine.left.prev=mine.right.prev=undefined; mine.left.fall=mine.right.fall=0; body.vel.set(0,0,0); body.history=[]; body.holding=false; }
 // if a hand is inside the floor, a wall or a block, move it to the surface and return which way the surface faces
 function touch(p){
   const r=ARMS.handSize, n=new THREE.Vector3(), q=new THREE.Vector3(), away=new THREE.Vector3();
@@ -865,37 +1111,62 @@ function armMove(dt, role, frozen){
   if(body.needsHeight && camera.position.y>0.3){ body.real=camera.position.y; body.drop=Math.max(0,body.real-ARMS.eyeHeight); body.needsHeight=false; }
   rig.position.y=body.y-body.drop;
   rig.updateMatrixWorld(true); camera.getWorldPosition(headPos);
-  const move=new THREE.Vector3(); let count=0;
+  // Hands on the ground you are standing on only move you sideways, so resting or swinging them never bounces you.
+  // Hands on walls and higher blocks move you every way, for climbing.
+  const flat=new THREE.Vector3(), climb=new THREE.Vector3(), push=new THREE.Vector3(); let touching=0, climbing=0, pushing=0, jump=0;
+  const under=ground(headPos.x,headPos.z,0.25,body.y); // the floor you are standing on, as opposed to a ledge you are climbing
+  const isFloor=(n,y)=>n.y>0.5 && y-ARMS.handSize<=under+0.05;
   for(const h of hands){
     const st=mine[h.side]; if(!st) continue;
     h.grip.getWorldPosition(st.want);
-    const limit=(st.normal.y>0.5?ARMS.floorLetGo:ARMS.wallLetGo)*dt;
-    if(st.anchor && (tmp.copy(st.want).sub(st.anchor).dot(st.normal)>limit || st.want.distanceTo(st.anchor)>0.5)) st.anchor=null;
+    if(st.anchor) st.ground=isFloor(st.normal,st.anchor.y);
+    const height=st.want.y-body.y, now=performance.now(); // real time, so a stutter can't look like a hard push
+    const since=Math.max(0.001,(now-(st.time||now))/1000), speed=st.prev===undefined?0:(st.prev-height)/since;
+    st.prev=height; st.time=now;
+    const fall=st.fall=(st.fall||0)+(speed-(st.fall||0))*Math.min(1,since*18); // smoothed, so shaky tracking doesn't count
+    const limit=(st.ground?ARMS.floorLetGo:ARMS.wallLetGo)*dt;
+    if(st.anchor && (tmp.copy(st.want).sub(st.anchor).dot(st.normal)>limit || st.want.distanceTo(st.anchor)>0.5 || (st.ground && fall<-0.35))) st.anchor=null;
+    let fresh=false;
     if(!st.anchor){
       const p=st.want.clone(), n=touch(p);
-      if(n){ st.anchor=p; st.normal.copy(n); buzz(h.side); }
+      if(n){
+        const onGround=isFloor(n,p.y);
+        if(!(onGround && fall<-0.35)){ st.anchor=p; st.normal.copy(n); st.ground=onGround; fresh=true; buzz(h.side); }
+      }
     }
-    if(st.anchor){ move.add(tmp.copy(st.anchor).sub(st.want)); count++; }
+    if(!st.anchor) continue;
+    touching++; tmp.copy(st.anchor).sub(st.want); flat.add(tmp);
+    if(!fresh){ push.add(tmp); pushing++; } // stopping a hand at a surface is not a push, so it gives no speed
+    if(st.ground) jump=Math.max(jump, Math.min((fall-ARMS.jumpFrom)*ARMS.jumpPower, ARMS.maxJump));
+    else { climb.add(tmp); climbing++; }
   }
-  if(count){
-    move.divideScalar(count).clampLength(0,0.25);
-    body.vel.copy(move).divideScalar(dt);
-    body.history.push(body.vel.clone()); if(body.history.length>8) body.history.shift();
+  const move=new THREE.Vector3(), standing=body.y<=under+0.001;
+  if(touching){
+    flat.divideScalar(touching).clampLength(0,0.25);
+    move.set(flat.x,0,flat.z);
+    push.divideScalar((pushing||1)*dt).clampLength(0,ARMS.monsterSpeed);
+    body.vel.x=push.x; body.vel.z=push.z;
   } else {
     if(body.holding && body.history.length){
       // just let go: keep the momentum of the push
-      body.vel.set(0,0,0); body.history.forEach(v=>body.vel.add(v));
-      body.vel.multiplyScalar(ARMS.boost/body.history.length);
-      const top=role==='monster'?ARMS.monsterSpeed:ARMS.maxSpeed, flat=Math.hypot(body.vel.x,body.vel.z);
-      if(flat>top){ body.vel.x*=top/flat; body.vel.z*=top/flat; }
-      body.vel.y=Math.min(body.vel.y,4);
+      let x=0, z=0; body.history.forEach(v=>{ x+=v.x; z+=v.z; });
+      x*=ARMS.boost/body.history.length; z*=ARMS.boost/body.history.length;
+      const top=role==='monster'?ARMS.monsterSpeed:ARMS.maxSpeed, over=Math.max(1,Math.hypot(x,z)/top);
+      body.vel.x=x/over; body.vel.z=z/over; body.vel.y=Math.min(body.vel.y,2.2);
     }
-    body.history=[];
-    body.vel.y-=ARMS.gravity*dt;
-    if(body.y<=ground(headPos.x,headPos.z,0.25,body.y)+0.001){ const f=Math.exp(-2.5*dt); body.vel.x*=f; body.vel.z*=f; }
-    move.copy(body.vel).multiplyScalar(dt);
+    if(standing){ const f=Math.exp(-4*dt); body.vel.x*=f; body.vel.z*=f; }
+    move.x=body.vel.x*dt; move.z=body.vel.z*dt;
   }
-  body.holding=count>0;
+  if(climbing){
+    move.y=Math.max(-0.25,Math.min(0.25,climb.y/climbing));
+    body.vel.y=pushing?Math.max(-3,Math.min(3,push.y)):0;
+  } else {
+    if(jump>0) body.vel.y=Math.max(body.vel.y,jump);
+    body.vel.y-=ARMS.gravity*dt;
+    move.y=body.vel.y*dt;
+  }
+  if(pushing){ body.history.push(body.vel.clone()); if(body.history.length>8) body.history.shift(); } else if(!touching) body.history=[];
+  body.holding=touching>0;
   if(frozen) move.x=move.z=0;
   let y=body.y+move.y;
   const feet=Math.max(y,body.y), wantX=headPos.x+move.x, wantZ=headPos.z+move.z, [nx,nz]=collide(wantX,wantZ,0.25,feet);
@@ -907,6 +1178,7 @@ function armMove(dt, role, frozen){
   const shift=new THREE.Vector3(nx-headPos.x, y-body.y, nz-headPos.z);
   rig.position.x+=shift.x; rig.position.z+=shift.z; body.y=y; rig.position.y=y-body.drop;
   for(const st of Object.values(mine)) st.mesh.position.copy(st.anchor || tmp.copy(st.want).add(shift));
+  for(const h of hands) if(h.side) h.grip.getWorldQuaternion(mine[h.side].mesh.quaternion);
 }
 function showArms(on){
   for(const h of hands){ h.grip.children[0].visible=!on; if(h.side) mine[h.side].mesh.visible=on; }
@@ -917,8 +1189,8 @@ function showArms(on){
 function localPose(){
   rig.updateMatrixWorld(true);
   camera.getWorldPosition(headPos); camera.getWorldQuaternion(quat); eu.setFromQuaternion(quat,'YXZ');
-  const hs=hands.filter(h=>h.side).map(h=>(armsOn()?mine[h.side].mesh.position:h.grip.getWorldPosition(tmp)).toArray());
-  return {x:headPos.x, z:headPos.z, y:body.y, h:headPos.y, ry:eu.y, hands:hs};
+  const hs=['left','right'].map(side=>{ const h=hands.find(h=>h.side===side); return h ? (armsOn()?mine[side].mesh.position:h.grip.getWorldPosition(tmp)).toArray() : null; });
+  return {x:headPos.x, z:headPos.z, y:body.y, h:headPos.y, ry:eu.y, rx:eu.x, hands:hs};
 }
 function placeAt(s){
   rig.updateMatrixWorld(true); camera.getWorldPosition(headPos);
@@ -1095,7 +1367,8 @@ function drawMenu(){
     button('Floor higher',40,474,460,80,()=>tune('ll-eye2','eyeHeight',-0.1,0.4,1.6));
     button('Floor lower',524,474,460,80,()=>tune('ll-eye2','eyeHeight',0.1,0.4,1.6));
     text('Eye height '+ARMS.eyeHeight.toFixed(1)+' m',512,592,28,'#aab');
-    button('Measure my height again',282,610,460,60,()=>body.needsHeight=true);
+    button('Measure my height again',40,610,460,60,()=>body.needsHeight=true);
+    button('Fur: '+FURS[myFur()][0],524,610,460,60,()=>setFur((myFur()+1)%FURS.length),'fur');
     if(ui.msg) text(ui.msg,512,704,32,'#ffd34a');
     else {
       button('Close',684,688,300,64,closeMenu);
@@ -1144,6 +1417,11 @@ function drawMenu(){
   uiTex.needsUpdate=true;
 }
 
+function setFur(i){
+  i=furIndex(i); localStorage.setItem('ll-fur',i); $('fur').value=i; myHandFur.color.set(FURS[i][1]);
+  if(isHost){ const me=G.players.get('host'); if(me) me.fur=i; } else hostConn?.send({t:'fur', fur:i});
+}
+
 let last=performance.now();
 renderer.setAnimationLoop(()=>{
   const now=performance.now(), dt=Math.min(0.05,(now-last)/1000); last=now;
@@ -1152,6 +1430,7 @@ renderer.setAnimationLoop(()=>{
   for(const a of avatars.values()){
     a.g.position.lerp(a.to,k);
     a.g.rotation.y+=Math.atan2(Math.sin(a.ry-a.g.rotation.y),Math.cos(a.ry-a.g.rotation.y))*k;
+    if(a.arms) updateMonkey(a,dt,now);
   }
   let threat=Infinity;
   if(S && L){
@@ -1159,10 +1438,12 @@ renderer.setAnimationLoop(()=>{
     if(monsterMesh && S.monster){
       const m=S.monster;
       tmp.set(m.x,0,m.z);
-      if(L.monster!=='watcher' || monsterMesh.position.distanceTo(tmp)>0.02){ monsterMesh.position.lerp(tmp,k); monsterMesh.position.y=Math.abs(Math.sin(now/110))*0.05; }
-      monsterMesh.rotation.y=m.ry;
+      const statue=L.monster==='watcher';
+      if(!statue || monsterMesh.position.distanceTo(tmp)>0.02){ monsterMesh.position.lerp(tmp,k); monsterMesh.rotation.y=m.ry; }
+      animateMonster(monsterMesh,dt,now,headPos,statue);
       threat=dist(m.x,m.z,headPos.x,headPos.z);
     }
+    for(const a of avatars.values()) if(a.isMon && a.g.visible) animateMonster(a.g,dt,now,headPos,false);
     const hunter=S.players.find(p=>p.role==='monster' && p.id!==myId);
     if(hunter) threat=dist(hunter.x,hunter.z,headPos.x,headPos.z);
     const me=S.players.find(p=>p.id===myId);
@@ -1173,7 +1454,8 @@ renderer.setAnimationLoop(()=>{
     keyMeshes.forEach(m=>m.rotation.y+=dt*2);
   }
   scareT=Math.max(0,scareT-dt); scareFace.visible=scareT>0;
-  if(scareFace.visible) scareFace.position.set((Math.random()-.5)*0.03,(Math.random()-.5)*0.03,-0.6);
+  if(scareFace.visible){ const near=Math.min(1,(1.1-scareT)*5);
+    scareFace.position.set((Math.random()-.5)*0.04,(Math.random()-.5)*0.04,-0.6); scareFace.scale.setScalar(0.35+near*0.95); scareFace.rotation.z=(Math.random()-.5)*0.25; scareFace.rotation.y=Math.PI; }
   renderer.render(scene,camera);
 });
 
@@ -1181,6 +1463,9 @@ renderer.setAnimationLoop(()=>{
 MODES.forEach(([v,n])=>$('mode').add(new Option(n,v)));
 LEVELS.slice(0,HORROR_MAPS).forEach((l,i)=>$('level').add(new Option('Level '+(i+1)+': '+l.name,i)));
 $('name').value=localStorage.getItem('ll-name')||'';
+FURS.forEach(([n],i)=>$('fur').add(new Option(n,i)));
+$('fur').value=myFur();
+$('fur').onchange=()=>setFur(+$('fur').value);
 $('name').onchange=()=>localStorage.setItem('ll-name',$('name').value);
 $('move').value=localStorage.getItem('ll-move')||'arms';
 $('move').onchange=()=>localStorage.setItem('ll-move',$('move').value);
