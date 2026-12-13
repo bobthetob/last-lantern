@@ -49,6 +49,7 @@
     <p>
       <button id="vr" disabled>Enter VR</button>
       <button id="flat">Play on screen</button>
+      <button id="leave">Leave / switch room</button>
     </p>
     <label>VR movement: <select id="move"><option value="arms">Arm swing (gorilla style)</option><option value="stick">Thumbstick</option></select></label><br>
     <label><input type="checkbox" id="scares" checked> Jump scares</label><br>
@@ -62,7 +63,8 @@
     <h3>Face picture</h3>
     <input id="faceCode" type="password" placeholder="Secret code" autocomplete="off"><br>
     <input id="faceFile" type="file" accept="image/*"><br>
-    <button id="faceApply">Put on every face</button>
+    <label>Put it on: <select id="faceWho"><option value="all">Everyone</option><option value="monster">Monsters only</option><option value="player">Players only</option></select></label><br>
+    <button id="faceApply">Put picture on</button>
     <button id="faceClear">Remove</button>
     <div id="faceMsg"></div>
     <small>Everyone in the room will see the picture. Only use photos of people who are happy with that.</small>
@@ -268,7 +270,7 @@ addEventListener('resize',()=>{ if(renderer.xr.isPresenting) return; camera.aspe
 
 const hemi = new THREE.HemisphereLight(0x8899bb, 0x221111, 0.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d0, 0); sun.position.set(6,12,4); scene.add(sun);
-const torch = new THREE.SpotLight(0xfff0d0, 40, 18, 0.5, 0.5, 1.3);
+const torch = new THREE.SpotLight(0xfff0d0, 45, 40, 0.6, 0.6, 0.75);
 torch.target.position.set(0,0,-1); camera.add(torch, torch.target);
 let torchOn = true;
 
@@ -301,16 +303,16 @@ const DEFAULT_FACES = { player:defaultFace(false), monster:defaultFace(true) };
 function faceMaterial(t){ return new THREE.MeshLambertMaterial({map:t, emissive:0x444444, emissiveMap:t}); }
 const playerFaceMat = faceMaterial(DEFAULT_FACES.player), monsterFaceMat = faceMaterial(DEFAULT_FACES.monster);
 const scareMat = new THREE.MeshBasicMaterial({map:DEFAULT_FACES.monster, depthTest:false, fog:false});
-let currentFace = null, customTex = null;
-function setFace(data){
-  currentFace = data;
-  const apply = (p,m)=>{ for(const [mat,t] of [[playerFaceMat,p],[monsterFaceMat,m]]){ mat.map=t; mat.emissiveMap=t; mat.needsUpdate=true; }
-    scareMat.map=m; scareMat.needsUpdate=true; };
-  if(customTex){ customTex.dispose(); customTex=null; }
-  if(!data) return apply(DEFAULT_FACES.player, DEFAULT_FACES.monster);
+const faces = { player:null, monster:null }, faceTex = { player:null, monster:null };
+function setFace(kind,data){
+  faces[kind]=data;
+  const apply = t=>{ const mat=kind==='player'?playerFaceMat:monsterFaceMat; mat.map=t; mat.emissiveMap=t; mat.needsUpdate=true;
+    if(kind==='monster'){ scareMat.map=t; scareMat.needsUpdate=true; } };
+  if(faceTex[kind]){ faceTex[kind].dispose(); faceTex[kind]=null; }
+  if(!data) return apply(DEFAULT_FACES[kind]);
   new THREE.TextureLoader().load(data, t=>{
-    if(currentFace!==data) return t.dispose();
-    t.colorSpace=THREE.SRGBColorSpace; customTex=t; apply(t,t);
+    if(faces[kind]!==data) return t.dispose();
+    t.colorSpace=THREE.SRGBColorSpace; faceTex[kind]=t; apply(t);
   });
 }
 
@@ -320,7 +322,7 @@ function buildLevel(i){
   if(world){ scene.remove(world); world.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } if(o.isInstancedMesh) o.dispose(); }); }
   L = parseLevel(i); world = new THREE.Group(); scene.add(world);
   scene.background = new THREE.Color(L.fog);
-  scene.fog = new THREE.Fog(L.fog, L.bright?25:3, L.bright?70:L.indoor?18:22);
+  scene.fog = new THREE.Fog(L.fog, L.bright?25:6, L.bright?70:L.indoor?30:36);
   const W=L.w*CELL, H=L.h*CELL;
   const plane=(y,rx,color)=>{
     const t=noiseTex(color,false); t.repeat.set(L.w,L.h);
@@ -455,61 +457,96 @@ function haptic(strength,ms){ renderer.xr.getSession()?.inputSources.forEach(s=>
 /* ================= networking ================= */
 let peer=null, isHost=false, hostConn=null, myId='host', S=null /* latest state */, seenRound=-1, wasAlive=true;
 const conns=new Map(), attempts=new Map();
+let tickTimer=null, pending=null, pendingTimer=null, lastHeard=0, lastBeat=0;
 const peerOpts = () => window.LANTERN_PEER_OPTS || {};
 const myName = () => ($('name').value.trim() || 'Player').slice(0,12);
-const status = m => $('status').textContent=m;
+const status = m => { $('status').textContent=m; ui.msg=m; drawMenu(); };
 const faceMsg = m => $('faceMsg').textContent=m;
 
+// A new connection is set up first. Only when it works is the old room left, so a wrong code costs nothing.
+function busy(on){
+  $('create').disabled=$('join').disabled=on;
+  if(!on){ clearTimeout(pendingTimer); pending=null; }
+}
+function failJoin(p,msg){
+  if(pending!==p) return;
+  busy(false); p.destroy(); status(msg);
+}
 function createRoom(tries=0){
+  if(pending) return;
   const letters='ABCDEFGHJKMNPQRSTUVWXYZ';
   const code=Array.from({length:4},()=>rand(letters)).join('');
-  status('Creating room...'); $('create').disabled=$('join').disabled=true;
-  peer=new Peer(ROOM_PREFIX+code, peerOpts());
-  peer.on('open',()=>{
-    isHost=true; addPlayer('host', myName()); enterRoom(code);
-    buildLevel(LOBBY); placeAt(L.spawns[0]); setInterval(hostTick, 50);
+  busy(true); status('Creating room...');
+  const p=pending=new Peer(ROOM_PREFIX+code, peerOpts());
+  pendingTimer=setTimeout(()=>failJoin(p,'No answer. Check your internet and try again.'), 15000);
+  p.on('open',()=>{
+    if(pending!==p) return;
+    leaveRoom(); busy(false); peer=p;
+    isHost=true; myId='host'; addPlayer('host', myName()); enterRoom(code);
+    buildLevel(LOBBY); placeAt(L.spawns[0]); faceStart(L.spawns[0]); tickTimer=setInterval(hostTick, 50);
   });
-  peer.on('connection', c=>{
-    c.on('data', m=>onClientMsg(c,m));
-    c.on('close', ()=>{ conns.delete(c.peer); dropPlayer(c.peer); });
+  p.on('connection', c=>{
+    c.on('data', m=>{ if(peer===p) onClientMsg(c,m); });
+    c.on('close', ()=>{ if(peer===p){ conns.delete(c.peer); dropPlayer(c.peer); } });
   });
-  peer.on('error', e=>{
-    if(e.type==='unavailable-id' && tries<5){ peer.destroy(); createRoom(tries+1); }
-    else if(!isHost) failed('Could not create room ('+e.type+'). Check your internet and try again.');
+  p.on('error', e=>{
+    if(pending!==p) return;
+    if(e.type==='unavailable-id' && tries<5){ busy(false); p.destroy(); createRoom(tries+1); }
+    else failJoin(p,'Could not create room ('+e.type+'). Check your internet and try again.');
   });
 }
-function joinRoom(){
-  const code=$('joinCode').value.trim().toUpperCase();
+function joinRoom(typed){
+  if(pending) return;
+  const code=String(typed ?? $('joinCode').value).trim().toUpperCase();
   if(!/^[A-Z]{4}$/.test(code)) return status('Room codes are 4 letters.');
-  status('Joining...'); $('create').disabled=$('join').disabled=true;
-  peer=new Peer(peerOpts());
-  let joined=false;
-  const timeout=setTimeout(()=>{ if(!joined) failed('No answer. Check the code, or try the same Wi-Fi.'); }, 15000);
-  peer.on('open',()=>{
-    hostConn=peer.connect(ROOM_PREFIX+code, {reliable:true});
-    hostConn.on('open',()=>hostConn.send({t:'hello', name:myName()}));
-    hostConn.on('data', m=>{
-      if(m.t==='welcome'){ joined=true; clearTimeout(timeout); myId=m.id; enterRoom(code); setInterval(clientTick, 66); }
-      else onHostMsg(m);
+  if(S && code===$('code').textContent) return status('You are already in that room.');
+  busy(true); status('Joining...');
+  const p=pending=new Peer(peerOpts());
+  let conn=null;
+  pendingTimer=setTimeout(()=>failJoin(p,'No answer. Check the code, or try the same Wi-Fi.'), 15000);
+  p.on('open',()=>{
+    conn=p.connect(ROOM_PREFIX+code, {reliable:true});
+    conn.on('open',()=>conn.send({t:'hello', name:myName()}));
+    conn.on('data', m=>{
+      if(m.t==='welcome' && pending===p){
+        leaveRoom(); busy(false); peer=p; hostConn=conn; myId=m.id;
+        enterRoom(code); buildLevel(LOBBY); lastHeard=lastBeat=performance.now(); tickTimer=setInterval(clientTick, 66);
+      }
+      else if(m.t==='full') failJoin(p,'That room is full.');
+      else if(hostConn===conn) onHostMsg(m);
     });
-    hostConn.on('close',()=>{ clearTimeout(timeout); failed('The host left the room.'); });
+    conn.on('close',()=>{ if(hostConn===conn) lostRoom('The host left the room.'); else failJoin(p,'That room closed.'); });
   });
-  peer.on('error', e=>{ if(!joined){ clearTimeout(timeout); failed(e.type==='peer-unavailable'?'No room with that code.':'Connection failed ('+e.type+').'); } });
+  p.on('error', e=>failJoin(p, e.type==='peer-unavailable'?'No room with that code.':'Connection failed ('+e.type+').'));
 }
-function failed(msg){
-  if(S){ alert(msg); location.reload(); return; }
-  peer?.destroy(); status(msg); $('create').disabled=$('join').disabled=false;
+// drop everything belonging to the current room (VR stays on)
+function leaveRoom(){
+  clearInterval(tickTimer);
+  const old=peer; peer=null; hostConn=null; isHost=false; myId='host'; S=null; seenRound=-1; wasAlive=true; scareT=0;
+  conns.clear(); attempts.clear(); old?.destroy();
+  G.players.clear(); G.phase='lobby'; G.result=''; G.monster=null; G.it=null; G.keys=[]; G.exitOpen=false; G.who='random';
+  setFace('player',null); setFace('monster',null); clearAvatars(); letGo();
+  $('players').dataset.n=''; $('code').textContent='';
+  $('joinBox').classList.remove('hide'); $('roomBox').classList.add('hide'); $('faceBox').classList.add('hide');
+}
+// leave on purpose, or the host went away: wait in an empty lobby
+function lostRoom(msg){
+  if(pending){ const p=pending; busy(false); p.destroy(); }
+  leaveRoom(); buildLevel(LOBBY); placeAt(L.spawns[0]); faceStart(L.spawns[0]);
+  setHud(['Not in a room', msg, 'Press Y to join or create one']);
+  if(renderer.xr.isPresenting) openMenu();
+  status(msg);
 }
 function enterRoom(code){
-  status(''); $('joinBox').classList.add('hide'); $('roomBox').classList.remove('hide'); $('faceBox').classList.remove('hide');
+  closeMenu(); status(''); ui.msg=''; $('joinBox').classList.add('hide'); $('roomBox').classList.remove('hide'); $('faceBox').classList.remove('hide');
   $('code').textContent=code; $('hostBox').classList.toggle('hide',!isHost);
 }
 function onHostMsg(m){
+  lastHeard=performance.now();
   if(m.t==='state') applyState(m.s);
   else if(m.t==='spawn'){ seenRound=m.round; scareT=0; closeMenu(); if(!L || L.i!==m.level) buildLevel(m.level); placeAt(m); faceStart(m); }
-  else if(m.t==='face'){ if(m.data===null || validFace(m.data)) setFace(m.data); }
+  else if(m.t==='face'){ if((m.who==='player'||m.who==='monster') && (m.data===null || validFace(m.data))) setFace(m.who,m.data); }
   else if(m.t==='faceResult') showFaceMsg(m.msg);
-  else if(m.t==='full'){ failed('That room is full.'); }
 }
 
 /* ----- host: messages from players ----- */
@@ -519,7 +556,7 @@ function onClientMsg(c,m){
     if(G.players.size>=MAX_PLAYERS){ c.send({t:'full'}); return; }
     conns.set(c.peer,c); addPlayer(c.peer, String(m.name||'Player').slice(0,12));
     c.send({t:'welcome', id:c.peer});
-    if(currentFace) c.send({t:'face', data:currentFace});
+    for(const who of ['player','monster']) if(faces[who]) c.send({t:'face', who, data:faces[who]});
     return;
   }
   const p=G.players.get(c.peer); if(!p) return;
@@ -527,16 +564,19 @@ function onClientMsg(c,m){
     p.x=num(m.p[0],p.x); p.h=num(m.p[1],1.6); p.z=num(m.p[2],p.z); p.ry=num(m.ry); p.y=Math.max(0,Math.min(6,num(m.y)));
     p.hands=(Array.isArray(m.hands)?m.hands:[]).slice(0,2).map(a=>[0,1,2].map(i=>num(a?.[i],-5)));
   }
-  if(m.t==='face') hostFace(c.peer, m.code, m.data).then(msg=>c.send({t:'faceResult', msg}));
+  if(m.t==='face') hostFace(c.peer, m.code, m.data, m.who).then(msg=>c.send({t:'faceResult', msg}));
 }
-async function hostFace(id, code, data){
+async function hostFace(id, code, data, who){
   const now=Date.now(), recent=(attempts.get(id)||[]).filter(t=>now-t<60000);
   if(recent.length>=5) return 'Too many tries. Wait a minute.';
   recent.push(now); attempts.set(id,recent);
   if(await hashCode(String(code))!==faceHash()) return 'Wrong code.';
   if(data!==null && !validFace(data)) return 'That picture could not be used.';
-  attempts.delete(id); setFace(data); conns.forEach(c=>c.send({t:'face', data}));
-  return data ? 'Picture is on every face.' : 'Picture removed.';
+  const kinds = who==='player'||who==='monster' ? [who] : ['player','monster'];
+  attempts.delete(id);
+  for(const k of kinds){ setFace(k,data); conns.forEach(c=>c.send({t:'face', who:k, data})); }
+  const where = kinds.length>1 ? 'every face' : kinds[0]==='monster' ? 'the monsters' : 'the players';
+  return data ? 'Picture is on '+where+'.' : 'Picture removed from '+where+'.';
 }
 
 /* ================= host game logic ================= */
@@ -686,6 +726,11 @@ function hostTick(){
   conns.forEach(c=>{ if(c.open) c.send({t:'state', s}); });
 }
 function clientTick(){
+  // if the host vanishes without saying goodbye, stop waiting (ignoring times when this headset was asleep)
+  const now=performance.now();
+  if(now-lastBeat>2000) lastHeard=now;
+  lastBeat=now;
+  if(now-lastHeard>10000) return lostRoom('Lost the connection to the host.');
   if(!hostConn?.open || !L) return;
   const p=localPose();
   hostConn.send({t:'pose', round:seenRound, p:[p.x,p.h,p.z], y:p.y, ry:p.ry, hands:p.hands});
@@ -729,11 +774,11 @@ function applyState(s){
     wasAlive=alive;
   }
   const hunting=me?.role==='monster' && !L.bright;
-  hemi.intensity = hunting ? 2.2 : L.bright ? 2 : 0.5;
+  hemi.intensity = hunting ? 2.2 : L.bright ? 2 : 0.7;
   hemi.color.set(hunting ? 0xff6666 : L.bright ? 0xffffff : 0x8899bb);
   hemi.groundColor.set(L.bright ? 0x779966 : 0x221111);
   sun.intensity = L.bright ? 1.5 : 0;
-  torch.intensity = torchOn && !L.bright ? 40 : 0;
+  torch.intensity = torchOn && !L.bright ? 45 : 0;
   updateText(s,me);
 }
 function caught(){
@@ -779,7 +824,7 @@ for(let i=0;i<2;i++){
 /* ----- arm-swing movement ----- */
 // Tune these to change how it feels
 const saved = (k,d) => { const v=parseFloat(localStorage.getItem(k)); return Number.isFinite(v)?v:d; };
-const ARMS = { reach:saved('ll-reach',1.55), eyeHeight:saved('ll-eye',0.9), handSize:0.08, maxSpeed:5.2, monsterSpeed:5.8, boost:1.3, gravity:9.8,
+const ARMS = { eyeHeight:saved('ll-eye2',0.7), handSize:0.08, maxSpeed:5.2, monsterSpeed:5.8, boost:1.3, gravity:9.8,
   floorLetGo:0.2, wallLetGo:0.45 }; // lift your hand faster than this (metres a second) and it lets go
 const body = { y:0, drop:0, real:0, vel:new THREE.Vector3(), holding:false, history:[], needsHeight:false };
 const mine = {};
@@ -820,11 +865,10 @@ function armMove(dt, role, frozen){
   if(body.needsHeight && camera.position.y>0.3){ body.real=camera.position.y; body.drop=Math.max(0,body.real-ARMS.eyeHeight); body.needsHeight=false; }
   rig.position.y=body.y-body.drop;
   rig.updateMatrixWorld(true); camera.getWorldPosition(headPos);
-  const shoulder=headPos.clone(); shoulder.y-=0.2;
   const move=new THREE.Vector3(); let count=0;
   for(const h of hands){
     const st=mine[h.side]; if(!st) continue;
-    h.grip.getWorldPosition(st.want).sub(shoulder).multiplyScalar(ARMS.reach).add(shoulder);
+    h.grip.getWorldPosition(st.want);
     const limit=(st.normal.y>0.5?ARMS.floorLetGo:ARMS.wallLetGo)*dt;
     if(st.anchor && (tmp.copy(st.want).sub(st.anchor).dot(st.normal)>limit || st.want.distanceTo(st.anchor)>0.5)) st.anchor=null;
     if(!st.anchor){
@@ -898,7 +942,7 @@ function hostAction(a){
   if(a==='mode') G.mode=MODES[(MODES.findIndex(m=>m[0]===G.mode)+1)%MODES.length][0];
   if(a==='level') G.level=(G.level+1)%HORROR_MAPS;
 }
-function toggleTorch(){ torchOn=!torchOn; torch.intensity=torchOn && !L?.bright?40:0; }
+function toggleTorch(){ torchOn=!torchOn; torch.intensity=torchOn && !L?.bright?45:0; }
 function controls(dt){
   if(!L) return;
   let mx=0, mz=0, sprint=false;
@@ -960,9 +1004,10 @@ function thumb(data){
   return img;
 }
 function showFaceMsg(m){ faceMsg(m); ui.msg=m; drawMenu(); }
-async function useFace(code,data){
+async function useFace(code,data,who){
+  if(!S) return showFaceMsg('Join a room first.');
   showFaceMsg('Checking...');
-  if(isHost) showFaceMsg(await hostFace('host',code,data)); else hostConn.send({t:'face', code, data});
+  if(isHost) showFaceMsg(await hostFace('host',code,data,who)); else hostConn.send({t:'face', code, data, who});
 }
 
 /* ================= VR menu (Y button) ================= */
@@ -988,7 +1033,6 @@ for(const h of hands){
 }
 function toggleMenu(){ ui.open ? closeMenu() : openMenu(); }
 function openMenu(){
-  if(!S) return;
   ui.open=true; ui.page='main'; ui.msg=''; letGo();
   rig.updateMatrixWorld(true); camera.getWorldPosition(headPos); camera.getWorldDirection(dir); dir.y=0; dir.normalize();
   uiMesh.position.copy(headPos).addScaledVector(dir,1.1); uiMesh.position.y-=0.1; uiMesh.lookAt(headPos.x, uiMesh.position.y, headPos.z);
@@ -998,7 +1042,7 @@ function closeMenu(){ ui.open=false; uiMesh.visible=false; hud.visible=true; las
 function updateMenu(){
   let over='';
   for(const h of hands) if(h.side){ const b=aim(h.c); if(b) over=b.id; }
-  const key=over+S.phase+S.mode+S.level;
+  const key=over+(S?S.phase+S.mode+S.level:'none');
   if(over!==ui.hover || key!==ui.key){ ui.hover=over; ui.key=key; drawMenu(); }
 }
 function setMove(v){
@@ -1011,6 +1055,11 @@ function tune(key,prop,step,min,max){
   localStorage.setItem(key,ARMS[prop]);
   if(body.real) body.drop=Math.max(0,body.real-ARMS.eyeHeight);
 }
+// changing mode or map in the middle of a round goes back to the lobby first
+function change(what){
+  if(G.phase==='play'){ goLobby(); openMenu(); }
+  hostAction(what);
+}
 function ask(title,done){ ui.page='keys'; ui.typed=''; ui.ask={title,done}; }
 function drawMenu(){
   if(!ui.open) return;
@@ -1022,47 +1071,60 @@ function drawMenu(){
     g.fillStyle=ui.hover===id?'#d9822b':'#34405c'; g.fillRect(x,y,w,h);
     g.font=(h>80?40:32)+'px sans-serif'; g.fillStyle='#fff'; g.textAlign='center'; g.fillText(label,x+w/2,y+h/2+12,w-12);
   };
+  const joinByCode=()=>ask('Type the 4-letter room code',code=>joinRoom(code));
   if(ui.page==='main'){
-    text('MENU  -  room '+$('code').textContent,512,60,44,'#ffd34a');
-    if(isHost){
+    text(S?'MENU  -  room '+$('code').textContent:'MENU  -  not in a room',512,60,44,'#ffd34a');
+    if(!S){
+      button('Create a room',40,90,460,80,()=>createRoom());
+      button('Join a room',524,90,460,80,joinByCode);
+    } else if(isHost){
       button(G.phase==='play'?'End round':'Start round',40,90,460,80,()=>{ if(G.phase==='play') goLobby(); else { closeMenu(); startRound(); } },'go');
-      button('Mode: '+MODES.find(m=>m[0]===G.mode)[1],524,90,460,80,()=>hostAction('mode'),'mode');
-      button('Map: '+LEVELS[G.mode==='tag'?PARK:G.level].name,40,186,460,80,()=>{ if(G.mode!=='tag') hostAction('level'); },'map');
+      button('Mode: '+MODES.find(m=>m[0]===G.mode)[1],524,90,460,80,()=>change('mode'),'mode');
+      button('Map: '+LEVELS[G.mode==='tag'?PARK:G.level].name,40,186,460,80,()=>{ if(G.mode!=='tag') change('level'); },'map');
       if(G.mode==='monster'){
         const ids=['random',...G.players.keys()].filter(id=>!G.players.get(id)?.bot);
         button('Monster: '+(G.players.get(G.who)?.name||'Random'),524,186,460,80,()=>{ G.who=ids[(ids.indexOf(G.who)+1)%ids.length]; $('who').value=G.who; },'who');
       }
     } else text('The host picks the mode and starts the game',512,180);
-    button('Face pictures',40,282,460,80,()=>{ ui.page='pics'; ui.msg=''; });
-    if(isHost) button('Change secret code',524,282,460,80,()=>ask('Type the CURRENT code',oldCode=>ask('Type the NEW code',async newCode=>{ ui.msg=await changeCode(oldCode,newCode); drawMenu(); })));
+    button('Face pictures',40,282,isHost?300:460,80,()=>{ ui.page='pics'; ui.msg=''; });
+    if(S) button('Switch room',isHost?362:524,282,isHost?300:460,80,()=>{ ui.page='rooms'; ui.msg=''; });
+    if(isHost) button('Change code',684,282,300,80,()=>ask('Type the CURRENT code',oldCode=>ask('Type the NEW code',async newCode=>{ ui.msg=await changeCode(oldCode,newCode); drawMenu(); })));
     const arms=$('move').value==='arms';
     button('Movement: '+(arms?'arm swing':'thumbstick'),40,378,460,80,()=>setMove(arms?'stick':'arms'),'move');
     button('Jump scares: '+($('scares').checked?'on':'off'),524,378,460,80,()=>$('scares').checked=!$('scares').checked,'scares');
-    button('Floor higher',40,474,222,80,()=>tune('ll-eye','eyeHeight',-0.1,0.4,1.6));
-    button('Floor lower',278,474,222,80,()=>tune('ll-eye','eyeHeight',0.1,0.4,1.6));
-    button('Arms longer',524,474,222,80,()=>tune('ll-reach','reach',0.1,1,2.4));
-    button('Arms shorter',762,474,222,80,()=>tune('ll-reach','reach',-0.1,1,2.4));
-    text('Eye height '+ARMS.eyeHeight.toFixed(1)+' m      Arm reach x'+ARMS.reach.toFixed(2),512,592,28,'#aab');
+    button('Floor higher',40,474,460,80,()=>tune('ll-eye2','eyeHeight',-0.1,0.4,1.6));
+    button('Floor lower',524,474,460,80,()=>tune('ll-eye2','eyeHeight',0.1,0.4,1.6));
+    text('Eye height '+ARMS.eyeHeight.toFixed(1)+' m',512,592,28,'#aab');
     button('Measure my height again',282,610,460,60,()=>body.needsHeight=true);
     if(ui.msg) text(ui.msg,512,704,32,'#ffd34a');
     else {
-      button('Leave room',40,688,300,64,()=>location.reload());
       button('Close',684,688,300,64,closeMenu);
       return void(uiTex.needsUpdate=true);
     }
     button('Close',684,716,300,46,closeMenu);
+  } else if(ui.page==='rooms'){
+    text('SWITCH ROOM',512,60,44,'#ffd34a');
+    text('You are in room '+($('code').textContent||'-'),512,130);
+    if(isHost) text('You are the host: leaving closes this room for everyone.',512,180,28,'#f99');
+    button('Join another room',282,220,460,90,joinByCode);
+    button('Create a new room',282,330,460,90,()=>createRoom());
+    button('Leave room',282,440,460,90,()=>lostRoom('You left the room.'));
+    text(ui.msg,512,610,32,'#ffd34a');
+    button('Back',362,660,300,70,()=>{ ui.page='main'; ui.msg=''; });
   } else if(ui.page==='pics'){
     text('FACE PICTURES',512,60,44,'#ffd34a');
     const list=myPictures(); ui.pick=Math.min(ui.pick,Math.max(0,list.length-1));
     if(!list.length) text('No saved pictures yet. Press "Add a photo".',512,220);
     list.forEach((d,i)=>{
-      const x=80+(i%3)*300, y=90+Math.floor(i/3)*200;
-      button('',x,y,264,180,()=>ui.pick=i,'pic'+i);
-      if(ui.pick===i){ g.fillStyle='#ffd34a'; g.fillRect(x,y,264,180); }
-      g.drawImage(thumb(d),x+52,y+10,160,160);
+      const x=80+(i%3)*300, y=84+Math.floor(i/3)*156;
+      button('',x,y,264,148,()=>ui.pick=i,'pic'+i);
+      if(ui.pick===i){ g.fillStyle='#ffd34a'; g.fillRect(x,y,264,148); }
+      g.drawImage(thumb(d),x+66,y+8,132,132);
     });
-    button('Put on every face',40,500,460,80,()=>{ const d=myPictures()[ui.pick]; if(d) ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,d); }); else ui.msg='Add a photo first.'; });
-    button('Remove from faces',524,500,460,80,()=>ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,null); }));
+    const WHO={all:'everyone', monster:'monsters only', player:'players only'}, who=$('faceWho').value;
+    button('Put it on: '+WHO[who],282,404,460,80,()=>{ const k=Object.keys(WHO); $('faceWho').value=k[(k.indexOf(who)+1)%k.length]; },'who2');
+    button('Put picture on',40,500,460,80,()=>{ const d=myPictures()[ui.pick]; if(d) ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,d,who); }); else ui.msg='Add a photo first.'; });
+    button('Remove picture',524,500,460,80,()=>ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,null,who); }));
     button('Add a photo (leaves VR)',40,596,460,70,()=>renderer.xr.getSession()?.end());
     button('Delete saved picture',524,596,460,70,()=>savePictures(myPictures().filter((d,i)=>i!==ui.pick)));
     text(ui.msg,512,710,32,'#ffd34a');
@@ -1124,6 +1186,7 @@ $('move').value=localStorage.getItem('ll-move')||'arms';
 $('move').onchange=()=>localStorage.setItem('ll-move',$('move').value);
 $('create').onclick=()=>{ startAudio(); createRoom(); };
 $('join').onclick=()=>{ startAudio(); joinRoom(); };
+$('leave').onclick=()=>lostRoom('You left the room.');
 $('mode').onchange=e=>{ if(G.phase!=='play') G.mode=e.target.value; };
 $('level').onchange=e=>{ if(G.phase!=='play') G.level=+e.target.value; };
 $('who').onchange=e=>G.who=e.target.value;
@@ -1155,7 +1218,7 @@ async function readPicture(file){
 async function sendFace(data){
   const code=$('faceCode').value;
   if(!code) return faceMsg('Type the secret code first.');
-  useFace(code,data);
+  useFace(code,data,$('faceWho').value);
 }
 $('faceApply').onclick=async()=>{
   const f=$('faceFile').files[0];
