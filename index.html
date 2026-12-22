@@ -7,25 +7,41 @@
 <style>
   body{margin:0;background:#0b1020;color:#e8ecf4;font:16px system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
   canvas{display:block}
-  #lobby{position:fixed;inset:0;overflow:auto;background:linear-gradient(180deg,rgba(8,12,26,.78),rgba(8,12,26,.9));padding:18px 16px 40px;z-index:3;box-sizing:border-box}
-  .cols{max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
-  .box{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;background:rgba(18,24,44,.82)}
-  h1{max-width:980px;margin:6px auto 16px;color:#ffd34a;font-size:clamp(28px,6vw,46px);letter-spacing:1px;font-weight:800}
+  #lobby{position:fixed;inset:0;overflow:auto;background:linear-gradient(180deg,rgba(8,12,26,.6),rgba(8,12,26,.85));padding:16px 14px 40px;z-index:3;box-sizing:border-box}
+  .panel{max-width:600px;margin:0 auto;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(18,24,44,.93);overflow:hidden}
+  .panel section{padding:18px}
+  h1{max-width:600px;margin:4px auto 14px;color:#ffd34a;font-size:clamp(26px,6vw,42px);letter-spacing:1px;font-weight:800;text-align:center}
   h1 span{color:#ff5a5a}
   h3{margin:0 0 10px;color:#ffd34a;font-size:18px}
-  label{display:block;margin:8px 0}
-  label.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  label.row select{flex:0 1 190px;min-width:0} label.row input[type=range]{flex:0 1 190px;min-width:0;padding:0}
-  input,select,button{font:inherit;padding:10px 12px;margin:4px 0;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:#121a30;color:#f2f5fa;max-width:100%;box-sizing:border-box}
+  #tabs{display:flex;background:rgba(0,0,0,.28)}
+  #tabs button{flex:1;margin:0;padding:14px 4px;border:0;border-radius:0;background:none;color:#a9b4cc;border-bottom:3px solid transparent;font-size:15px}
+  #tabs button:hover{color:#fff} #tabs button[aria-selected=true]{color:#fff;border-bottom-color:#ff8a5a;background:rgba(255,255,255,.05)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;min-height:46px}
+  .row select,.row input:not([type=checkbox]){flex:0 1 250px;min-width:0;margin:0} .row input[type=range]{padding:0} .row input[type=checkbox]{width:26px;height:26px;margin:0;accent-color:#ff8a5a} .row button{margin:0}
+  input,select,button{font:inherit;padding:11px 13px;margin:5px 0;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:#121a30;color:#f2f5fa;max-width:100%;box-sizing:border-box}
+  input[type=range]{accent-color:#ff8a5a}
   button{background:#33456e;border-color:#5570a8;cursor:pointer;font-weight:600}
   button:hover{background:#41588c} button:disabled{opacity:.4;cursor:default}
-  button.go{background:#e0592a;border-color:#ff8a5a;font-size:18px;width:100%} button.go:hover{background:#f06a38}
-  :focus-visible{outline:3px solid #ffd34a;outline-offset:2px}
-  #code{font-size:40px;letter-spacing:8px;color:#fff;font-weight:800} #players{color:#b8c2d8;margin:6px 0 10px;overflow-wrap:anywhere}
+  button.go{background:#e0592a;border-color:#ff8a5a;font-size:20px;width:100%;padding:15px;margin-top:12px} button.go:hover{background:#f06a38}
+  button.quiet{background:none;border-color:rgba(255,255,255,.18);color:#b8c2d8;font-weight:500} button.quiet:hover{color:#fff;background:rgba(255,255,255,.07)}
+  :focus-visible{outline:3px solid #ffd34a;outline-offset:2px} #tabs :focus-visible{outline-offset:-4px}
+  .furs{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end} .furs button{width:28px;height:28px;padding:0;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)} .furs button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #ff8a5a}
+  #joinRow{display:flex;align-items:center;gap:8px;margin-top:12px} #joinRow span{flex:1;color:#b8c2d8} #joinCode{width:110px;text-align:center;letter-spacing:3px;text-transform:uppercase;font-weight:700} #joinCode::placeholder{font-weight:400}
+  .swap{display:flex;flex-direction:column}
+  #status,#faceMsg{color:#ffd34a;min-height:22px;margin-top:8px}
+  .note{background:rgba(255,255,255,.06);border-radius:11px;padding:12px 14px;margin:10px 0;color:#d4dcec;line-height:1.45}
+  #roomTop{display:flex;justify-content:space-between;align-items:center;gap:12px} #code{font-size:34px;letter-spacing:7px;color:#fff;font-weight:800;line-height:1.1}
+  #players{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px} #players span{background:rgba(255,255,255,.09);border-radius:20px;padding:4px 12px;font-size:14px;overflow-wrap:anywhere}
+  #modes{display:grid;grid-template-columns:1fr 1fr;gap:10px} #modes button{margin:0;padding:13px 14px;text-align:left;background:#1b2543;border:2px solid rgba(255,255,255,.12);border-radius:14px;line-height:1.3} #modes button:hover{background:#26335a}
+  #modes b{display:block;font-size:17px;margin-bottom:3px} #modes span{font-size:13.5px;font-weight:400;color:#b4bfd6} #modes button[aria-checked=true]{border-color:#ff8a5a;background:#45283a} #modes button[aria-checked=true] span{color:#f0d6cc}
+  #lastRow{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px} #lastRow button{flex:1;margin:0} #lastRow button.go{flex:1 0 100%}
   .hide{display:none!important}
   #menuBtn{position:fixed;top:10px;right:10px;z-index:2;background:rgba(18,24,44,.7);padding:8px 14px}
   small{color:#a9b4cc;line-height:1.5;display:block}
-  .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;color:#c4cde0;margin:0} .keys dt{font-weight:700;color:#fff;white-space:nowrap} .keys dd{margin:0}
+  #helpPick{display:flex;gap:8px;margin-bottom:12px} #helpPick button{flex:1;margin:0;background:none;color:#b8c2d8} #helpPick button[aria-pressed=true]{background:#33456e;color:#fff}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px;color:#c4cde0;margin:0;line-height:1.4} .keys dt{font-weight:700;color:#fff;max-width:130px} .keys dd{margin:0}
+  .tip{background:rgba(255,211,74,.1);border-radius:11px;padding:11px 14px;margin:16px 0 0;font-size:15px;line-height:1.45;color:#e8ddb8}
+  @media (max-width:480px){#modes span{font-size:12.5px} .panel section{padding:14px} .row select,.row input:not([type=checkbox]){flex-basis:190px} #tabs button{font-size:14px}}
   #hud{position:fixed;inset:0;pointer-events:none;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.8)}
   #hudTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);text-align:center;background:rgba(8,12,26,.5);border-radius:14px;padding:8px 20px;max-width:60vw}
   #hudTop b{display:block;font-size:22px} #hudTop span{display:block;color:#d4dcec;font-size:15px}
@@ -53,82 +69,98 @@
 <button id="menuBtn" class="hide">Menu</button>
 <div id="hud" class="hide">
   <div id="hudFlash"></div><div id="hudDot"></div><div id="hudTop"><b></b><span></span></div><div id="hudBoard" class="hide"></div><div id="hudBig"></div><div id="hudToast"></div>
-  <div id="hudKeys">WASD run &middot; Shift sprint &middot; Space jump and climb &middot; C slide &middot; Click grab &middot; Tab scores</div>
+  <div id="hudKeys"></div>
 </div>
 <div id="lobby">
   <h1>LAST <span>LANTERN</span> VR</h1>
-  <div class="cols">
-  <div class="box" id="joinBox">
-    <label>Your name<br><input id="name" maxlength="12" placeholder="Player"></label>
-    <label class="row">Fur colour <select id="fur"></select></label>
-    <button id="create" class="go">Create room</button>
-    <label>Or join a friend's room<br><input id="joinCode" maxlength="4" placeholder="CODE" autocapitalize="characters" size="6">
-    <button id="join">Join room</button></label>
-    <div id="status" role="status"></div>
-  </div>
-
-  <div class="box hide" id="roomBox">
-    <div>Room code</div><div id="code"></div>
-    <div id="players"></div>
-    <div id="hostBox">
-      <label class="row">Game <select id="mode"></select></label>
-      <label class="row" id="mapWrap">Map <select id="tagmap"></select></label>
-      <div id="levelText"></div>
-      <button id="restart" class="hide">Back to level 1</button>
-      <label class="row" id="whoWrap">Monster <select id="who"></select></label>
-      <label class="row">Bots <select id="bots"><option value="auto">Fill empty spaces</option><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label>
-      <button id="start" class="go">Start round</button>
+  <div class="panel">
+    <div id="tabs" role="tablist">
+      <button role="tab" data-tab="play">Play</button><button role="tab" data-tab="faces">Faces</button><button role="tab" data-tab="settings">Settings</button><button role="tab" data-tab="help">How to play</button>
     </div>
-    <p>
-      <button id="vr" disabled>Enter VR</button>
-      <button id="flat">Play on screen</button>
-      <button id="leave">Leave / switch room</button>
-    </p>
-  </div>
 
-  <div class="box">
-    <h3>Laptop controls</h3>
-    <dl class="keys">
-      <dt>Mouse</dt><dd>look around (click the game first, Esc frees it)</dd>
-      <dt>W A S D</dt><dd>run, with Shift to sprint</dd>
-      <dt>Space</dt><dd>jump. Hold it at a wall, rope or railing to climb, under bars to swing, and at a zip line to ride</dd>
-      <dt>Space in mid-air</dt><dd>kick off a wall beside you</dd>
-      <dt>C</dt><dd>belly slide while running. Jump out of it to keep your speed</dd>
-      <dt>Click</dt><dd>grab with your hand, to tag from further away</dd>
-      <dt>Tab &middot; F &middot; Enter</dt><dd>scores &middot; torch &middot; start round (host)</dd>
-    </dl>
-  </div>
+    <section id="tab-play" role="tabpanel">
+      <div id="joinBox">
+        <label class="row">Your name <input id="name" maxlength="12" placeholder="Player"></label>
+        <div class="row">Your colour <div class="furs"></div></div>
+        <div id="invited" class="note hide"></div>
+        <button id="create" class="go">Create a room</button>
+        <div id="joinRow"><span>or join a friend</span><input id="joinCode" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Room code"><button id="join">Join</button></div>
+        <div id="status" role="status"></div>
+      </div>
 
-  <div class="box">
-    <h3>VR controls</h3>
-    <small>Push off the floor and walls with your hands to run, jump and climb. Squeeze the grip to hold ropes, bars and zip lines. Right stick turns, B is the torch, Y opens the menu.
-    Host: A starts and X changes mode, between rounds. Thumbstick movement: left stick moves, grip sprints, right trigger jumps and climbs.</small>
-    <h3 style="margin-top:16px">Settings</h3>
-    <label class="row">VR movement <select id="move"><option value="arms">Arm swing (gorilla style)</option><option value="stick">Thumbstick</option></select></label>
-    <label class="row">Sound <input id="vol" type="range" min="0" max="1" step="0.05"></label>
-    <label class="row">Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
-    <label class="row">Graphics <select id="gfx"><option value="auto">Automatic</option><option value="high">Fancy (sun shadows)</option><option value="low">Fast</option></select></label>
-    <label><input type="checkbox" id="scares" checked> Jump scares</label>
-  </div>
+      <div id="roomBox" class="hide">
+        <div id="roomTop"><div><small>Room code</small><div id="code"></div></div><button id="invite">Copy invite link</button></div>
+        <div id="players"></div>
+        <div id="hostBox">
+          <div id="modes" role="radiogroup" aria-label="Game"></div>
+          <div id="opts">
+            <div class="row" id="levelRow"><span id="levelText"></span><button id="restart">Back to level 1</button></div>
+            <label class="row" id="mapWrap">Map <select id="tagmap"></select></label>
+            <label class="row" id="whoWrap">Who is the monster? <select id="who"></select></label>
+            <label class="row" id="botWrap">Bots <select id="bots"><option value="auto">Fill empty spaces</option><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label>
+          </div>
+        </div>
+        <div id="guestBox" class="note"></div>
+        <button id="vr" class="go hide">Enter VR</button>
+        <button id="start" class="go">Start round</button>
+        <div id="lastRow"><button id="flat">Play on this screen</button><button id="endRound" class="quiet">End round</button><button id="leave" class="quiet">Leave room</button></div>
+      </div>
+    </section>
 
-  <div class="box hide" id="faceBox">
-    <h3>Face picture</h3>
-    <label>Secret code<br><input id="faceCode" type="password" placeholder="Secret code" autocomplete="off"></label>
-    <input id="faceFile" type="file" accept="image/*" aria-label="Choose a picture">
-    <label class="row">Put it on <select id="faceWho"><option value="all">Everyone</option><option value="monster">Monsters only</option><option value="player">Players only</option></select></label>
-    <button id="faceApply">Put picture on</button>
-    <button id="faceClear">Remove</button>
-    <div id="faceMsg" role="status"></div>
-    <small>Everyone in the room will see the picture. Only use photos of people who are happy with that.</small>
-  </div>
+    <section id="tab-faces" role="tabpanel" class="hide">
+      <div id="faceNote" class="note">Create or join a room first, then you can put a picture on everyone's face.</div>
+      <div id="faceBox" class="hide">
+        <label class="row">1. Picture <input id="faceFile" type="file" accept="image/*" aria-label="Choose a picture"></label>
+        <label class="row">2. Put it on <select id="faceWho"><option value="all">Everyone</option><option value="monster">Monsters only</option><option value="player">Players only</option></select></label>
+        <label class="row">3. Secret code <input id="faceCode" type="password" placeholder="Secret code" autocomplete="off"></label>
+        <button id="faceApply" class="go">Put picture on</button>
+        <button id="faceClear" class="quiet">Remove the picture</button>
+        <div id="faceMsg" role="status"></div>
+        <small>Everyone in the room will see it. Only use photos of people who are happy with that.</small>
+      </div>
+    </section>
 
-  <div class="box hide" id="newCodeBox">
-    <h3>Make a new secret code</h3>
-    <input id="newCode" placeholder="At least 4 characters">
-    <button id="newCodeBtn">Make line</button>
-    <p>Replace the FACE_CODE_HASH line in index.html with:</p>
-    <textarea id="newCodeOut" rows="3" style="width:100%" readonly></textarea>
-  </div>
+    <section id="tab-settings" role="tabpanel" class="hide">
+      <div class="row">Your colour <div class="furs"></div></div>
+      <label class="row">Sound <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      <label class="row">Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+      <label class="row">Graphics <select id="gfx"><option value="auto">Automatic</option><option value="high">Fancy (sun shadows)</option><option value="low">Fast</option></select></label>
+      <label class="row">VR movement <select id="move"><option value="arms">Arm swing</option><option value="stick">Thumbstick</option></select></label>
+      <label class="row">Jump scares <input type="checkbox" id="scares" checked></label>
+    </section>
+
+    <section id="tab-help" role="tabpanel" class="hide">
+      <div id="helpPick"><button data-help="laptop">Laptop</button><button data-help="vr">VR headset</button></div>
+      <dl class="keys" id="help-laptop">
+        <dt>Mouse</dt><dd>look around (click the game first, Esc frees it)</dd>
+        <dt>W A S D</dt><dd>run. Hold Shift to sprint</dd>
+        <dt>Space</dt><dd>jump. Hold it to climb walls and ropes, swing on bars and ride zip lines</dd>
+        <dt>C</dt><dd>belly slide while running</dd>
+        <dt>Click</dt><dd>grab or tag</dd>
+        <dt>F, Tab</dt><dd>torch, scores</dd>
+        <dt>As the monster</dt><dd>click to grab a monkey, click again to chomp, E to throw it, R to roar</dd>
+        <dt>If it grabs you</dt><dd>tap Space fast to wriggle free</dd>
+      </dl>
+      <dl class="keys hide" id="help-vr">
+        <dt>Hands</dt><dd>push off the floor and walls to run, jump and climb</dd>
+        <dt>Grip</dt><dd>squeeze to hold ropes, bars and zip lines</dd>
+        <dt>Right stick</dt><dd>turn</dd>
+        <dt>Y</dt><dd>menu</dd>
+        <dt>A, B</dt><dd>start the round (host), torch</dd>
+        <dt>As the monster</dt><dd>squeeze the grip to grab a monkey, trigger to chomp, let go to throw it, A to roar</dd>
+        <dt>If it grabs you</dt><dd>shake your hands to wriggle free</dd>
+        <dt>Thumbstick mode</dt><dd>left stick moves, grip sprints, right trigger jumps</dd>
+      </dl>
+      <p class="tip"><b>Hiding:</b> step into a curtain or bush and keep still. The monster can't find you for 15 seconds, unless it saw you go in.</p>
+    </section>
+
+    <div id="newCodeBox" class="hide">
+      <h3>Make a new secret code</h3>
+      <input id="newCode" placeholder="At least 4 characters">
+      <button id="newCodeBtn">Make line</button>
+      <p>Replace the FACE_CODE_HASH line in index.html with:</p>
+      <textarea id="newCodeOut" rows="3" style="width:100%" readonly></textarea>
+    </div>
   </div>
 </div>
 
@@ -894,7 +926,7 @@ const HEIGHTS = {'1':0.7, '2':1.4, '3':2.2, '4':3.0, '5':3.8, '6':4.6, 'k':0.95,
   'T':9, 'F':7, 'H':2.2, 'S':0.7, 'u':0.45, 'h':1.4, 'q':0.7, 'r':1.4, 's':2.2, 't':3.0, 'v':3.8, 'W':3.6, 'Y':3.7, 'J':0.4, 'G':19, 'R':15}; // ... inside walls, trampolines // tree, fireplace, hut, sofa, table, ship, rocks
 // raised floors you can walk under (decks and rope nets), by the height of their top
 const PLATS = {'a':2.2, 'b':3.0, 'c':3.8, 'd':4.6, 'n':3.0, 'o':3.8}, NETS = new Set(['n','o']);
-const MODES = [['horror','Horror'],['tag','Tag'],['infect','Infection'],['monster','Be the monster']];
+const MODES = [['horror','Horror','Find the keys and escape together.'],['tag','Tag','Don\u2019t be \u201cit\u201d when time runs out.'],['infect','Infection','Tagged? You join them. Be the last one.'],['monster','Be the monster','One hunts. The rest hide, escape and rescue.']];
 const isTag = m => m==='tag' || m==='infect'; // both are played on the bright tag maps
 const isIt = p => G.mode==='infect' ? !!p.inf : G.it===p.id;
 const BOT_NAMES = ['Coco','Mango','Peanut','Bongo','Kiwi','Ziggy','Pip','Noodle'];
@@ -950,7 +982,7 @@ function parseLevel(i){
     // ropes and bars your hands can hold (from a to b, metres)
     ropes:(def.ropes||[]).map(q=>({a:new THREE.Vector3(q[0],q[1],q[2]), b:new THREE.Vector3(q[3],q[4],q[5])})),
     layers:def.layers||[], decor:def.decor||[], maxY:def.maxY, fences:[], g:def.gravity||1,
-    get nav(){ return this._n || (this._n=buildNav(this)); }, get solids(){ return this._s || (this._s=buildSolids(this)); },
+    get plan(){ return this._p || (this._p=planLevel(this)); }, get nav(){ return this._n || (this._n=buildNav(this)); }, get solids(){ return this._s || (this._s=buildSolids(this)); },
     get boxes(){ return this._b || (this._b=buildBoxes(this)); },
     zips:(def.zips||[]).map(([ax,az,ay,bx,bz,by])=>{
       const a=new THREE.Vector3(ax*CELL,ay,az*CELL), b=new THREE.Vector3(bx*CELL,by,bz*CELL), len=a.distanceTo(b);
@@ -1283,8 +1315,9 @@ function buildLevel(i){
     instanced('#', dead?new THREE.ConeGeometry(0.7,4.5,5):new THREE.ConeGeometry(1.5,4,7), new THREE.MeshLambertMaterial({color:dead?0x150f0f:0x10210f}), 5, true);
   }
   HORROR_LOOKS[L.look]?.(W,H);
-  if(!L.bright){ dressHorror(); doorFrame(); optimizeWorld(); }
-  keyMeshes = L.keys.map(makeKey);
+  cageMesh=cageHelp=null;
+  if(!L.bright){ dressHorror(); buildHides(); doorFrame(); optimizeWorld(); buildCage(); }
+  keyMeshes = L.keys.map(k=>makeKey(k));
   exitMesh=new THREE.Mesh(new THREE.BoxGeometry(1.46,2.5,0.12), new THREE.MeshBasicMaterial({color:0x551111}));
   exitMesh.position.set(L.exit?.x||0, L.exit?1.2:-20, L.exit?.z||0); world.add(exitMesh);
   droneGains.forEach(g=>g.gain.value=L.bright?0:0.018);
@@ -2431,6 +2464,43 @@ const THEMES = {
     garden(W,H); facade(); houseDress();
   },
 };
+/* ----- hiding spots and the cage ----- */
+// a curtain hanging round a square, with a slit at the front: solid from outside, see-through from inside
+function clothGeo(w,d,h,y0,gap){
+  const pts=[], n=22, side=(ax,az,bx,bz,k)=>{ for(let i=0;i<=k;i++){ const u=i/k; pts.push([ax+(bx-ax)*u,az+(bz-az)*u]); } }, W=w/2, D=d/2;
+  side(gap/2,D,W,D,n/2); side(W,D,W,-D,n); side(W,-D,-W,-D,n); side(-W,-D,-W,D,n); side(-W,D,-gap/2,D,n/2);
+  const pos=[], uv=[], idx=[]; pts.forEach(([x,z],i)=>{ const f=Math.sin(i*1.55)*0.035, l=Math.hypot(x,z)||1, u=i/6; for(const [y,o] of [[y0,1.5],[y0+h*0.5,1.1],[y0+h,0.8]]){ pos.push(x+x/l*f*o,y,z+z/l*f*o); uv.push(u,(y-y0)/h); } });
+  for(let i=0;i<pts.length-1;i++) for(let j=0;j<2;j++){ const a=i*3+j, b=a+3; idx.push(a,b,a+1, b,b+1,a+1); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const foldTex=c=>tex(64,(g,s)=>{ g.fillStyle=c; g.fillRect(0,0,s,s); for(let x=0;x<s;x++){ g.fillStyle=`rgba(0,0,0,${0.2+0.2*Math.sin(x/s*Math.PI*4)})`; g.fillRect(x,0,1,s); } const q=g.createLinearGradient(0,0,0,s); q.addColorStop(0,'rgba(0,0,0,.25)'); q.addColorStop(0.5,'rgba(0,0,0,0)'); q.addColorStop(1,'rgba(0,0,0,.4)'); g.fillStyle=q; g.fillRect(0,0,s,s); });
+const HIDEOUT={ 'The Ward':['#7fb8ac',0xb8c0bc], 'The Cellar':['#a8875a',0x3a2a1c], 'The Sewers':['#7d8a4a',0x4a4a40], 'The Museum':['#a8242e',0xc89a3a], 'The Carnival':['stripe',0xc8a030], 'The Woods':['bush',0x9ab890], 'The Hollow':['bush',0x8a4038] };
+function buildHides(){
+  const set=HIDEOUT[L.name]; if(!set) return; const [kind,col]=set, R=rnd(L.i+77);
+  const wrap=t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }, map=TX('hidecloth',()=>wrap(kind==='bush'?leafTex():kind==='stripe'?stripeTex('#a83a48','#e0d2b4'):foldTex(kind)));
+  const out=MT('hideout',()=>new THREE.MeshLambertMaterial({map,color:kind==='bush'?col:0xffffff})), inner=MT('hidein',()=>new THREE.MeshLambertMaterial({map,color:kind==='bush'?col:0xffffff,side:THREE.BackSide,transparent:true,opacity:0.42,depthWrite:false}));
+  for(const h of L.plan.hides){
+    const K=kit(h.x,0,h.z,h.ry);
+    if(kind==='bush'){ for(let i=0;i<13;i++){ const a=i*2.4, up=i<7?0.36:i<11?0.86:1.22, r=i<7?0.6:i<11?0.46:0.12, s=0.36+R()*0.1, g=new THREE.SphereGeometry(s,9,7); K.put(g,out,Math.cos(a)*r,up,Math.sin(a)*r*0.9,0,0,R()*6); K.put(g.clone(),inner,Math.cos(a)*r,up,Math.sin(a)*r*0.9); } }
+    else { const g=clothGeo(1.28,1.2,1.8,0.05,0.1); K.put(g,out,0,0,0); K.put(g.clone(),inner,0,0,0);
+      const rail=lamb(col); for(const [a,b] of [[[-0.66,0.62],[0.66,0.62]],[[0.66,0.62],[0.66,-0.6]],[[-0.66,0.62],[-0.66,-0.6]]]) K.rod([a[0],1.88,a[1]],[b[0],1.88,b[1]],0.025,rail); for(const x of [-0.66,0.66]) K.rod([x,0,0.62],[x,1.9,0.62],0.025,rail);
+      if(kind==='stripe'){ const r=K.put(new THREE.ConeGeometry(1.02,0.6,4),out,0,2.2,0,0,0,Math.PI/4); r.material=out; K.ball(0.07,glow(0xffd070),0,2.52,0); } else K.box(1.3,0.02,1.22,out,0,1.87,0); }
+    const p=K.P(0,0,1.0); pool(p[0],p[2],0.75,0x7ab8ff,0.22);
+  }
+}
+let cageMesh=null, cageHelp=null;
+function buildCage(){
+  cageMesh=null; const C=L.plan.cage; if(!C) return;
+  const g=cageMesh=new THREE.Group(), bars=[], R=0.98, at=(geo,x,y,z,rx=0)=>{ if(rx) geo.rotateX(rx); geo.translate(x,y,z); bars.push(geo.index?geo.toNonIndexed():geo); };
+  for(let i=0;i<16;i++){ const a=i/16*Math.PI*2; at(new THREE.CylinderGeometry(0.028,0.028,2.0,6),Math.cos(a)*R,1.05,Math.sin(a)*R); }
+  for(const y of [0.06,1.05,2.05]) at(new THREE.TorusGeometry(R,y===1.05?0.025:0.05,6,28),0,y,0,Math.PI/2);
+  for(let i=0;i<4;i++){ const a=i/4*Math.PI, c=new THREE.TorusGeometry(R,0.028,6,16,Math.PI); c.scale(1,0.45,1); c.rotateY(a); c.translate(0,2.05,0); bars.push(c.toNonIndexed()); }
+  g.add(new THREE.Mesh(mergeGeometries(bars),new THREE.MeshPhongMaterial({color:0x6a7078,emissive:0x14161a,shininess:80,specular:0xffffff})));
+  const lock=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.24,0.1),new THREE.MeshPhongMaterial({color:0xe0a82a,emissive:0x4a3000,shininess:90})); const f=[-C.dx||0,-C.dz||(C.dx?0:1)]; lock.position.set(f[0]*(R+0.04),1.05,f[1]*(R+0.04)); lock.rotation.y=Math.atan2(f[0],f[1]); g.add(lock);
+  const glowPool=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.2),poolMat(0xffb040,0.3)); glowPool.rotation.x=-Math.PI/2; glowPool.position.y=0.035; g.add(glowPool);
+  g.position.set(C.x,0,C.z); g.visible=false; g.userData.live=true; world.add(g);
+  cageHelp=new THREE.Sprite(new THREE.SpriteMaterial({map:MARK.help,transparent:true,depthTest:false,fog:false})); cageHelp.renderOrder=8; cageHelp.visible=false; cageHelp.position.set(C.x,2.95,C.z); world.add(cageHelp);
+}
 /* ----- dressing the horror levels ----- */
 const dirtOn=(g,s,R,n,a=0.3)=>{ for(let i=0;i<n;i++){ g.fillStyle=`rgba(0,0,0,${R()*a})`; g.beginPath(); g.ellipse(R()*s,R()*s,2+R()*9,1+R()*5,R()*3,0,7); g.fill(); } };
 const HFLOOR={
@@ -2485,7 +2555,7 @@ function dressHorror(){
   const set=HDRESS[L.name]; if(!set) return; const [stand,hang,often]=set, R=rnd(L.i*13+5), busy=c=>'KEMP'.includes(c);
   L.grid.forEach((row,z)=>row.forEach((c,x)=>{ if(c==='#') return; const walls=SIDES.filter(([dx,dz])=>L.grid[z+dz]?.[x+dx]==='#'), openN=4-walls.length;
     if(!walls.length || R()>often+0.25) return; const [dx,dz]=walls[Math.floor(R()*walls.length)], ry=Math.atan2(-dx,-dz);
-    if(R()<often*1.4 && !busy(c) && openN>1){ const k=stand[Math.floor(R()*stand.length)], deep=k==='bed'?1.02:k==='log'?0.9:1.15; const side=(R()-.5)*0.7; HPROP[k](kit(x*CELL+dx*deep-dz*side,0,z*CELL+dz*deep+dx*side,k==='bed'?ry+Math.PI/2*(R()<.5?1:-1):ry+(R()-.5)*0.2),R); }
+    if(R()<often*1.4 && !busy(c) && openN>1 && !L.plan.taken.has(x+','+z)){ const k=stand[Math.floor(R()*stand.length)], deep=k==='bed'?1.02:k==='log'?0.9:1.15; const side=(R()-.5)*0.7; HPROP[k](kit(x*CELL+dx*deep-dz*side,0,z*CELL+dz*deep+dx*side,k==='bed'?ry+Math.PI/2*(R()<.5?1:-1):ry+(R()-.5)*0.2),R); }
     else if(hang.length){ const k=hang[Math.floor(R()*hang.length)]; HPROP[k](kit(x*CELL+dx*1.49,0,z*CELL+dz*1.49,ry),R); } }));
   // lamps: a few that still work, some of them flickering
   const lamps={ 'The Ward':[0xd8f0ff,'tube'], 'The Cellar':[0xffa850,'bulb'], 'The Sewers':[0xb8ff9a,'cage'], 'The Museum':[0xffd8a0,'bulb'], 'The Carnival':[0xff8ac0,'string'] }[L.name];
@@ -2826,10 +2896,25 @@ function makeMonster(type){
       spike(skull,[s*0.24,0.17,0],[s*0.5,0.38,0.05],0.08,bonewhite); spike(skull,[s*0.47,0.36,0.05],[s*0.4,0.56,-0.12],0.04,bonewhite);
       spike(skull,[s*0.22,-0.16,-0.18],[s*0.3,-0.36,-0.3],0.05,bonewhite); spike(skull,[s*0.3,-0.35,-0.3],[s*0.08,-0.42,-0.4],0.03,bonewhite);
     }
+  } else if(type==='beast'){
+    // a hulking, hunched ape of a thing: big arms, small legs, and a face low enough to look you in the eye
+    const m=beastSkin(), dark=lam(0x1a0b0a), hipY=0.58, blobB=(p,x,y,z,a,b,c,mt=m)=>{ const q=part(p,new THREE.SphereGeometry(1,16,11),mt,x,y,z); q.scale.set(a,b,c); return q; };
+    const torso=joint(body,0,hipY,0);
+    blobB(torso,0,0.12,0.03,0.27,0.27,0.24); blobB(torso,0,0.45,0,0.4,0.33,0.31); blobB(torso,0,0.62,0.13,0.34,0.26,0.27);
+    for(let i=0;i<6;i++) spike(torso,[0,0.2+i*0.12,0.24+Math.sin(i*0.75)*0.13],[0,0.32+i*0.13,0.46+Math.sin(i*0.75)*0.13],0.045,bonewhite);
+    for(const s of [-1,1]){
+      const hip=joint(body,s*0.17,hipY,0); bone(hip,[0,-0.28,-0.05],0.14,0.11,m); const shin=joint(hip,0,-0.28,-0.05); bone(shin,[0,-0.27,0.05],0.11,0.08,m); blobB(shin,0,-0.27,-0.03,0.11,0.05,0.17,dark);
+      legs.push({hip,shin,side:s,offset:s>0?0:Math.PI});
+      blobB(torso,s*0.4,0.6,0.02,0.19,0.19,0.19); for(let i=0;i<2;i++) spike(torso,[s*(0.4+i*0.08),0.74-i*0.05,0.03],[s*(0.5+i*0.13),0.92-i*0.08,0.08],0.05,bonewhite);
+      const shoulder=joint(torso,s*0.44,0.58,0), elbow=[s*0.07,-0.46,0.02]; bone(shoulder,elbow,0.13,0.095,m);
+      const fore=joint(shoulder,...elbow); blobB(fore,0,0,0,0.1,0.1,0.1); bone(fore,[0,-0.44,-0.04],0.1,0.12,m); blobB(fore,0,-0.48,-0.05,0.13,0.11,0.11,dark); claws(fore,[0,-0.52,-0.06],[0,-1,-0.45],bonewhite);
+      const claw=joint(fore,0,-0.74,-0.1); arms.push({shoulder,fore,side:s,claw});
+    }
+    skull=head(torso,[0.28,0.33,0.27],m,monsterFaceMat,0.72,-0.36);
+    for(const s of [-1,1]){ bone(joint(skull,s*0.16,0.24,0.04),[s*0.2,0.1,0.06],0.055,0.04,bonewhite); spike(skull,[s*0.35,0.33,0.1],[s*0.46,0.5,-0.06],0.042,bonewhite); spike(skull,[s*0.12,-0.2,-0.19],[s*0.15,-0.08,-0.33],0.025,bonewhite); }
   } else {
-    const look={watcher:[0xbdbdb5,1.25], tall:[0x1c1a1a,1.7], listener:[0x8f9a80,1.4], phantom:[0x2a2438,1.55], beast:[0xffffff,1.7]}[type]||[0xbdbdb5,1.25];
-    const tall=type==='tall'||type==='beast', m=type==='beast'?beastSkin():lam(look[0]), h=look[1], hipY=h*0.68;
-    if(type==='beast') for(const s of [-1,1]) for(let i=0;i<3;i++) spike(body,[s*0.2,hipY+h*0.5+i*0.05,0.06+i*0.04],[s*(0.4+i*0.06),hipY+h*0.62+i*0.12,0.18+i*0.06],0.05,lam(0xd8d0b8)); // shoulder spikes
+    const look={watcher:[0xbdbdb5,1.25], tall:[0x1c1a1a,1.7], listener:[0x8f9a80,1.4], phantom:[0x2a2438,1.55]}[type]||[0xbdbdb5,1.25];
+    const tall=type==='tall', m=lam(look[0]), h=look[1], hipY=h*0.68;
     if(type==='phantom') m.emissive.set(0x2a1040); // a faint purple glow
     const torso=joint(body,0,hipY,0), chest=h*0.55;
     bone(torso,[0,chest,0],0.1,0.19,m);
@@ -2860,7 +2945,7 @@ function makeMonster(type){
       if(type==='phantom') for(let i=0;i<7;i++){ const a=(i-3)*0.32; spike(skull,[Math.sin(a)*0.2,0.3,Math.cos(a)*0.05],[Math.sin(a)*0.34,0.62,Math.cos(a)*0.08],0.03,bonewhite); }
     }
   }
-  g.userData={type, rig:{body,legs,arms,skull,torso:arms[0]?.shoulder.parent, walk:0, speed:0, next:0,
+  g.userData={type, rig:{body,legs,arms,skull,torso:arms[0]?.shoulder.parent, claw:arms[1]?.claw, walk:0, speed:0, next:0,
     last:null, pose:[0,0,0,0], aim:[0,0,0,0], still:0}};
   scene.add(g); return g;
 }
@@ -2901,7 +2986,7 @@ function animateMonster(g,dt,now,viewer,statue){
     }
   } else {
     const tall=type==='tall';
-    R.torso.rotation.set(-0.15-reach*0.45+Math.sin(t*1.7)*0.05, R.pose[3]*0.3, Math.sin(R.walk)*(tall?0.16:0.06)+R.pose[0]*0.12);
+    R.torso.rotation.set((type==='beast'?-0.12-reach*0.16:-0.15-reach*0.45)+Math.sin(t*1.7)*0.05, R.pose[3]*0.3, Math.sin(R.walk)*(tall?0.16:0.06)+R.pose[0]*0.12);
     R.body.position.y=Math.abs(Math.sin(R.walk))*0.06*swing;
     for(const leg of R.legs){
       const a=R.walk+leg.offset;
@@ -2912,6 +2997,8 @@ function animateMonster(g,dt,now,viewer,statue){
       const dangle=Math.sin(R.walk*0.9+A.side)*0.3+Math.sin(t*2.3+A.side*2)*0.08;
       A.shoulder.rotation.set(dangle*(1-reach)+reach*1.55+(statue?R.pose[2+(A.side>0)]*1.8:0), 0, A.side*(0.1+Math.abs(R.pose[1])*0.3));
       A.fore.rotation.x=0.25+reach*0.2+Math.sin(t*9+A.side)*0.08+Math.max(0,R.pose[3]*A.side);
+      if(type==='beast'){ if(g.userData.hold && A.side>0) R.lift=Math.min(1,(R.lift||0)+dt*5); else if(A.side>0) R.lift=Math.max(0,(R.lift||0)-dt*4); const q=A.side>0?R.lift||0:0; // holding a monkey up to its face
+        A.shoulder.rotation.x=A.shoulder.rotation.x*(1-q)+(1.2+Math.sin(t*6)*0.04)*q; A.shoulder.rotation.z=A.shoulder.rotation.z*(1-q)-0.4*q; A.fore.rotation.x=A.fore.rotation.x*(1-q)+0.2*q; }
     }
   }
 }
@@ -3031,6 +3118,11 @@ const SFX = {
   tag:at=>{ puff(2600,900,0.1,0.3,1,at); notes([N(76),N(71)],0.09,0.22,0.16,'square',at); },
   youreIt:()=>{ notes([N(55),N(58),N(61),N(64)],0.07,0.4,0.14,'sawtooth'); tone(110,55,0.6,0.25,'triangle'); },
   nana:()=>notes([N(72),N(76),N(79),N(84),N(88)],0.05,0.2,0.1,'square'),
+  free:at=>{ tone(900,300,0.25,0.25,'square',at); puff(4000,1500,0.3,0.3,2,at); notes([N(72),N(76),N(79),N(84)],0.08,0.35,0.13,'triangle'); },
+  grab:at=>{ puff(1800,500,0.18,0.35,0.8,at); tone(420,900,0.28,0.2,'triangle',at,0.05); tone(620,1300,0.22,0.12,'square',at,0.12); },
+  throw:at=>{ puff(500,2400,0.35,0.35,0.7,at); tone(500,1300,0.5,0.16,'triangle',at); },
+  chomp:at=>{ for(const d of [0,0.17]){ puff(1200,250,0.09,0.55,1.2,at,d); tone(170,60,0.12,0.4,'square',at,d); } puff(3000,900,0.12,0.25,3,at,0.02); tone(80,50,0.5,0.25,'sawtooth',at,0.42,0.1); },
+  roar:at=>{ for(const [a,b,v,t] of [[150,58,0.5,'sawtooth'],[97,44,0.55,'sawtooth'],[230,80,0.18,'square']]) tone(a,b,1.7,v,t,at,0,0.12); puff(700,160,1.7,0.6,0.7,at); tone(70,34,1.8,0.3,'triangle'); puff(260,90,1.6,0.14,0.8); },
   key:()=>notes([N(83),N(88),N(95)],0.08,0.7,0.12,'sine'),
   exit:()=>{ notes([N(48),N(55),N(60),N(64)],0.12,1.6,0.12,'sawtooth'); },
   count:()=>tone(520,520,0.12,0.14,'square'), go:()=>{ notes([N(72),N(79)],0.06,0.45,0.16,'square'); puff(1200,3000,0.3,0.1); },
@@ -3102,7 +3194,7 @@ function makeShadow(){ const m=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMater
 function dropShadow(m,x,y,z,size){ const g=ground(x,z,0.05,y+0.1), h=Math.max(0,y-g); m.position.set(x,g+0.02,z); m.scale.setScalar(size*(1+h*0.12)); m.material.opacity=Math.max(0,1-h/7); }
 // a marker over someone's head that shows through walls: who is it, and (when you are it) where to find people
 const markTex=(c,edge)=>{ const t=tex(64,(g)=>{ g.fillStyle=c; g.strokeStyle=edge; g.lineWidth=5; g.lineJoin='round'; g.beginPath(); g.moveTo(8,12); g.lineTo(56,12); g.lineTo(32,54); g.closePath(); g.fill(); g.stroke(); }); return t; };
-const MARK={it:markTex('#ff2d3a','#ffffff'),sick:markTex('#58e03a','#0a3a0a'),prey:markTex('#ffd34a','#5a3a00')};
+const MARK={it:markTex('#ff2d3a','#ffffff'),sick:markTex('#58e03a','#0a3a0a'),prey:markTex('#ffd34a','#5a3a00'),help:tex(128,(g,s)=>{ g.fillStyle='#ffb52a'; g.strokeStyle='#4a2a00'; g.lineWidth=6; g.beginPath(); g.roundRect(6,30,116,60,16); g.fill(); g.stroke(); g.fillStyle='#2a1600'; g.font='bold 40px sans-serif'; g.textAlign='center'; g.fillText('HELP',64,75); })};
 function makeMark(){ const m=new THREE.Sprite(new THREE.SpriteMaterial({map:MARK.it,transparent:true,depthTest:false,fog:false})); m.renderOrder=8; m.visible=false; return m; }
 // a gold crown for whoever has the most points
 const crownGeo=(()=>{ const g=[new THREE.CylinderGeometry(0.1,0.095,0.05,12,1,true)]; for(let i=0;i<6;i++){ const c=new THREE.ConeGeometry(0.025,0.07,4); const a=i/6*Math.PI*2; c.translate(Math.cos(a)*0.097,0.055,Math.sin(a)*0.097); g.push(c); } return mergeGeometries(g.map(x=>x.toNonIndexed())); })();
@@ -3220,7 +3312,14 @@ function gameEvent(m){
   else if(m.k==='go'){ SFX.go(); bigText('GO!'); }
   else if(m.k==='end'){ SFX.end(); if(S?.phase!=='lobby') confetti(); }
   else if(m.k==='join'){ SFX.join(); toast(m.a+' joined'); }
-  else if(m.k==='caught' && !mineE) toast(m.a+' was caught','#ff8a8a');
+  else if(m.k==='caught' && !mineE) toast(m.a+(S?.mode==='monster'?' is in the cage!':' was caught'),'#ff8a8a');
+  else if(m.k==='grab'){ SFX.grab([m.x,1.2,m.z]); if(mineE){ flash('rgba(255,30,20,.7)'); haptic(1,400); view.shake=0.7; } else if(m.from===myId){ haptic(0.7,150); } else toast(m.a+' has been grabbed!','#ff8a8a'); }
+  else if(m.k==='slip'){ SFX.jump(); toast(mineE?'You wriggled free! Run!':m.from===myId?m.a+' wriggled free!':m.a+' got away!','#5aff8a'); }
+  else if(m.k==='throw'){ SFX.throw([m.x,1.4,m.z]); if(!mineE) toast(m.a+' was thrown!'); }
+  else if(m.k==='chomp'){ SFX.chomp([m.x,1.4,m.z]); burst(m.x,(m.y||1)+0.4,m.z,{n:26,colors:[0xffb06a,0xffffff,0xc05a2a],speed:3,up:2.5,size:0.07}); if(m.from===myId){ haptic(1,200); view.shake=0.3; } }
+  else if(m.k==='free'){ SFX.free([m.x,1,m.z]); burst(m.x,1.2,m.z,{n:26,colors:[0xffd34a,0xffffff,0xc8d0d8],speed:3,up:3}); toast((mineE?'You':m.a)+' broke the cage open!','#5aff8a'); if(mineE) haptic(0.8,200); }
+  else if(m.k==='back'){ SFX.join(); toast(mineE?"A friend's key brought you back!":m.a+' is back!','#5aff8a'); }
+  else if(m.k==='roar'){ SFX.roar([m.x,1.6,m.z]); view.shake=mineE?0.25:Math.max(0.15,1-dist(m.x,m.z,EAR.x,EAR.z)/30); haptic(mineE?0.6:1,700); if(!mineE){ flash('rgba(255,40,20,.55)'); toast('It can see you!','#ff6a74'); } }
 }
 function confetti(){ camera.getWorldPosition(tmp); camera.getWorldDirection(dir); for(let i=0;i<5;i++) burst(tmp.x+dir.x*2.5+(Math.random()-.5)*3,tmp.y+1+Math.random(),tmp.z+dir.z*2.5+(Math.random()-.5)*3,{n:12,colors:[0xff5a6a,0xffd34a,0x4ab3ff,0x7aff8a,0xff8aff],speed:2,up:2,size:0.05,life:1.6,g:3}); }
 function updateHud(){
@@ -3228,6 +3327,7 @@ function updateHud(){
   $('hud').classList.toggle('hide',!playing); if(!ui.open) hud.visible=!flatOn;
   if(!S) return;
   if(playing) drawBoard();
+  if(playing){ const beast=S.phase==='play' && S.players.find(p=>p.id===myId)?.role==='monster', t=beast?'WASD run \u00b7 Shift sprint \u00b7 Click grab, click again to chomp \u00b7 E throw \u00b7 R roar':'WASD run \u00b7 Shift sprint \u00b7 Space jump and climb \u00b7 C slide \u00b7 Click grab \u00b7 F torch \u00b7 Tab scores'; if($('hudKeys').textContent!==t) $('hudKeys').textContent=t; }
   const c=S.phase==='play'?S.count||0:0; if(c!==lastCount){ if(c>0 && c<=3){ SFX.count(); if(playing) bigText(String(c)); } lastCount=c; }
 }
 
@@ -3305,7 +3405,7 @@ function leaveRoom(){
   G.players.clear(); G.level=0; G.phase='lobby'; G.result=''; G.monsters=[]; G.it=null; G.keys=[]; G.exitOpen=false; G.who='random';
   setFace('player',null); setFace('monster',null); clearAvatars(); letGo();
   $('players').dataset.n=''; $('code').textContent='';
-  $('joinBox').classList.remove('hide'); $('roomBox').classList.add('hide'); $('faceBox').classList.add('hide');
+  $('joinBox').classList.remove('hide'); $('roomBox').classList.add('hide'); $('faceBox').classList.add('hide'); $('faceNote').classList.remove('hide');
 }
 // leave on purpose, or the host went away: wait in an empty lobby
 function lostRoom(msg){
@@ -3316,13 +3416,14 @@ function lostRoom(msg){
   status(msg);
 }
 function enterRoom(code){
-  closeMenu(); status(''); ui.msg=''; $('joinBox').classList.add('hide'); $('roomBox').classList.remove('hide'); $('faceBox').classList.remove('hide');
-  $('code').textContent=code; $('hostBox').classList.toggle('hide',!isHost);
+  closeMenu(); status(''); ui.msg=''; $('joinBox').classList.add('hide'); $('roomBox').classList.remove('hide'); $('faceBox').classList.remove('hide'); $('faceNote').classList.add('hide');
+  $('code').textContent=code; $('modes').dataset.k='';
 }
 function onHostMsg(m){
   lastHeard=performance.now();
   if(m.t==='state') applyState(m.s);
-  else if(m.t==='spawn'){ seenRound=m.round; scareT=0; closeMenu(); if(!L || L.i!==m.level) buildLevel(m.level); placeAt(m); faceStart(m); }
+  else if(m.t==='spawn'){ seenRound=m.round; scareT=0; heldFor=0; closeMenu(); if(!L || L.i!==m.level) buildLevel(m.level); placeAt(m); faceStart(m); }
+  else if(m.t==='fling') flung(m);
   else if(m.t==='face'){ if((m.who==='player'||m.who==='monster') && (m.data===null || validFace(m.data))) setFace(m.who,m.data); }
   else if(m.t==='faceResult') showFaceMsg(m.msg);
   else if(m.t==='ev') gameEvent(m);
@@ -3336,16 +3437,20 @@ function onClientMsg(c,m){
     conns.set(c.peer,c); addPlayer(c.peer, String(m.name||'Player').slice(0,12), false, furIndex(m.fur));
     c.send({t:'welcome', id:c.peer});
     for(const who of ['player','monster']) if(faces[who]) c.send({t:'face', who, data:faces[who]});
-    if(G.phase==='play' && isTag(G.mode)) sendSpawn(G.players.get(c.peer), rand(L.spawns)); // jump straight into a tag round
+    if(G.phase==='play' && G.mode!=='horror') sendSpawn(G.players.get(c.peer), isTag(G.mode) ? rand(L.spawns) : L.plan.cage); // jump straight in (in Be the monster you start in the cage)
     emit({k:'join', a:G.players.get(c.peer).name});
     return;
   }
   const p=G.players.get(c.peer); if(!p) return;
-  if(m.t==='pose' && (G.phase!=='play' || m.round===G.round) && Array.isArray(m.p)){
+  if(m.t==='pose' && (G.phase!=='play' || m.round===G.round) && Array.isArray(m.p) && p.role==='held'){ p.ry=num(m.ry); p.rx=num(m.rx); }
+  else if(m.t==='pose' && (G.phase!=='play' || m.round===G.round) && Array.isArray(m.p)){
+    p.g=num(m.g)&3;
     p.x=num(m.p[0],p.x); p.h=num(m.p[1],1.6); p.z=num(m.p[2],p.z); p.ry=num(m.ry); p.y=Math.max(0,Math.min(40,num(m.y)));
+    if(p.role==='caged' && L.plan.cage){ const C=L.plan.cage, d=dist(p.x,p.z,C.x,C.z); if(d>0.7){ p.x=C.x+(p.x-C.x)/d*0.7; p.z=C.z+(p.z-C.z)/d*0.7; } p.y=Math.min(p.y,0.8); }
     p.hands=(Array.isArray(m.hands)?m.hands:[]).slice(0,2).map(a=>Array.isArray(a)?[0,1,2].map(i=>num(a[i],0)):null);
     p.rx=Math.max(-1.5,Math.min(1.5,num(m.rx)));
   }
+  if(m.t==='act') act(c.peer,m.a);
   if(m.t==='fur') p.fur=furIndex(m.fur);
   if(m.t==='face') hostFace(c.peer, m.code, m.data, m.who).then(msg=>c.send({t:'faceResult', msg}));
 }
@@ -3363,12 +3468,12 @@ async function hostFace(id, code, data, who){
 }
 
 /* ================= host game logic ================= */
-const G = { tagMap:'rotate', tagIdx:-1, phase:'lobby', mode:'horror', level:0, round:0, players:new Map(), keys:[], exitOpen:false, timer:0, result:'', it:null, immune:0, monster:null, grace:0, who:'random', bots:'auto', pace:4.4, nanas:[], fields:new Map() };
+const G = { tagMap:'rotate', tagIdx:-1, phase:'lobby', mode:'horror', level:0, round:0, players:new Map(), keys:[], exitOpen:false, timer:0, result:'', it:null, immune:0, monster:null, grace:0, who:'random', bots:'auto', monMap:'rotate', monIdx:Math.floor(Math.random()*7), keyAt:[], roar:0, cool:0, free:0, spotted:new Set(), pace:4.4, nanas:[], fields:new Map() };
 // tell everyone that something just happened, for sounds and messages
 function emit(ev){ const m={t:'ev',...ev}; onHostMsg(m); conns.forEach(c=>{ if(c.open) c.send(m); }); }
 function addPlayer(id,name,bot=false,fur=Math.floor(Math.random()*FURS.length)){
   const s=L?rand(L.spawns):{x:0,z:0};
-  G.players.set(id,{id,name,bot,fur,x:s.x,z:s.z,h:1.6,ry:0,rx:0,hands:[],score:0,got:0,role:G.phase==='play' && !isTag(G.mode)?'ghost':'survivor'});
+  G.players.set(id,{id,name,bot,fur,x:s.x,z:s.z,h:1.6,ry:0,rx:0,hands:[],score:0,got:0,role:G.phase!=='play' || isTag(G.mode) ? 'survivor' : G.mode==='monster' ? 'caged' : 'ghost'});
 }
 function dropPlayer(id){
   const p=G.players.get(id); if(!p) return;
@@ -3386,19 +3491,19 @@ function sendSpawn(p,s){
 function startRound(){
   for(const [id,p] of G.players) if(p.bot) G.players.delete(id);
   G.round++; G.phase='play'; G.result=''; G.exitOpen=false; G.monsters=[]; G.it=null;
-  buildLevel(isTag(G.mode)?pickTagMap():HORROR_LEVELS[G.level]);
+  buildLevel(isTag(G.mode) ? pickTagMap() : G.mode==='monster' ? pickMonMap() : HORROR_LEVELS[G.level]);
   const humans=[...G.players.values()];
-  const fill = G.bots==='auto' ? {horror:0,tag:4,infect:6,monster:3}[G.mode]-humans.length : G.mode==='horror' ? 0 : Math.max(+G.bots, 2-humans.length);
+  const fill = G.bots==='auto' ? {horror:0,tag:4,infect:6,monster:5}[G.mode]-humans.length : G.mode==='horror' ? 0 : Math.max(+G.bots, 2-humans.length, G.mode==='monster' && G.who==='bot' ? 1 : 0);
   const names=[...BOT_NAMES].sort(()=>Math.random()-0.5);
   for(let i=0;i<fill;i++) addPlayer('bot'+i,names[i%names.length],true);
   const all=[...G.players.values()];
-  all.forEach(p=>{ p.role='survivor'; p.lives=LIVES; p.safe=0; p.got=0; p.inf=false; });
-  G.keys = isTag(G.mode) ? [] : L.keys.map(()=>false);
+  all.forEach(p=>{ p.role='survivor'; p.lives=LIVES; p.safe=0; p.got=0; p.inf=false; p.hide=null; p.carry=null; p.by=null; p.fly=null; p.puffed=0; p.look=p.last=p.exp=null; p.full=0; p.hideT=0; p.lost=0; });
+  G.keyAt = isTag(G.mode) ? [] : pickKeys(); G.keys=G.keyAt.map(()=>false); G.roar=G.cool=G.free=0; G.spotted=new Set();
   G.timer = isTag(G.mode) ? 150 : G.mode==='monster' ? 180 : 0; G.fields=new Map(); G.nanas=[];
   G.grace = 6;
   let mon=null;
   if(G.mode==='monster'){
-    mon = G.players.get(G.who) || rand(humans); mon.role='monster';
+    mon = (G.who==='bot' && all.find(p=>p.bot)) || humans.find(p=>p.id===G.who) || nextMonster(humans); mon.role='monster'; mon.turns=(mon.turns||0)+1;
   }
   const spots=[...L.spawns].sort(()=>Math.random()-0.5);
   all.forEach((p,i)=>sendSpawn(p, p===mon ? L.mspawn : spots[i%spots.length]));
@@ -3422,7 +3527,7 @@ function pickTagMap(){
   G.tagIdx=(G.tagIdx+1)%TAG_MAPS.length; return TAG_MAPS[G.tagIdx];
 }
 const tagLabel = () => G.tagMap==='rotate' ? 'New map each round' : LEVELS[G.tagMap].name;
-const nextTagName = () => LEVELS[G.tagMap==='rotate' ? TAG_MAPS[(G.tagIdx+1)%TAG_MAPS.length] : G.tagMap].name;
+const nextMapName = () => LEVELS[isTag(G.mode) ? (G.tagMap==='rotate' ? TAG_MAPS[(G.tagIdx+1)%TAG_MAPS.length] : G.tagMap) : G.mode==='monster' ? (G.monMap==='rotate' ? HORROR_LEVELS[(G.monIdx+1)%HORROR_LEVELS.length] : G.monMap) : HORROR_LEVELS[G.level]].name;
 function endRound(result){
   G.phase='over'; G.result=result; G.overT=8; emit({k:'end'});
 }
@@ -3440,20 +3545,163 @@ function watched(m){
   });
 }
 // in horror mode you have lives: being caught sends you back to the start until they run out
-function catchPlayer(p){
+function catchPlayer(p,by){
   emit({k:'caught', id:p.id, a:p.name});
-  if(G.mode!=='horror'){ p.role='ghost'; return; }
+  p.hide=null;
+  if(G.mode!=='horror'){ p.role='caged'; if(by){ by.score+=5; by.full=by.bot?3:1.5; } sendSpawn(p, L.plan.cage); return; }
   p.lives=Math.max(0,(p.lives??LIVES)-1);
   if(p.lives<=0){ p.role='ghost'; return; }
   p.safe=3; sendSpawn(p, rand(L.spawns));
 }
+/* ----- hiding spots, moving keys, the cage and the roar ----- */
+const HIDE_R=0.66, HIDE_MAX=15, FREE_TIME=2.5, ROAR_TIME=4, ROAR_WAIT=22;
+// Where the hiding spots and the cage go. Worked out from the map alone, so every player gets the same answer.
+function planLevel(Lv){
+  if(Lv.tag || Lv.bright || !Lv.spawns.length) return {hides:[], cage:null, from:new Map(), taken:new Set()};
+  const id=c=>c.gz*Lv.w+c.gx, from=new Map([[id(Lv.spawns[0]),0]]), q=[Lv.spawns[0]], R=rnd(Lv.i*31+7);
+  for(let i=0;i<q.length;i++) for(const [a,b] of SIDES){ const c={gx:q[i].gx+a,gz:q[i].gz+b}; if((Lv.grid[c.gz]?.[c.gx]??'#')==='#' || from.has(id(c))) continue; from.set(id(c),from.get(id(q[i]))+1); q.push(c); }
+  const gap=(c,list)=>Math.min(99,...list.map(o=>Math.abs(o.gx-c.gx)+Math.abs(o.gz-c.gz))), walls=c=>SIDES.filter(([a,b])=>Lv.grid[c.gz+b]?.[c.gx+a]==='#');
+  const plain=Lv.open.filter(c=>from.has(id(c)) && Lv.grid[c.gz][c.gx]==='.'), against=(c,off)=>{ const w=walls(c), [dx,dz]=w.length?w[Math.floor(R()*w.length)]:[0,0]; return {gx:c.gx,gz:c.gz,x:c.x+dx*off,z:c.z+dz*off,dx,dz,ry:Math.atan2(-dx,-dz)}; };
+  const middle=c=>Math.hypot(c.gx-(Lv.w-1)/2,c.gz-(Lv.h-1)/2);
+  const cages=plain.filter(c=>gap(c,Lv.mspawns)>=2 && gap(c,Lv.spawns)>=4 && gap(c,[Lv.exit])>=4).sort((a,b)=>middle(a)+walls(a).length*1.5-middle(b)-walls(b).length*1.5);
+  const cage=against(cages[0]||plain[0],0.42), hides=[];
+  let spots=plain.filter(c=>walls(c).length && gap(c,Lv.spawns)>=3 && gap(c,Lv.mspawns)>=2 && gap(c,[Lv.exit])>=2 && gap(c,[cage])>=2);
+  for(let k=0;k<6 && spots.length;k++){ let best=null; for(const c of spots){ const s=Math.min(9,gap(c,hides))+walls(c).length*0.4+R()*2; if(!best || s>best.s) best={c,s}; } if(k && gap(best.c,hides)<3) break; hides.push(against(best.c,0.86)); spots=spots.filter(c=>c!==best.c); }
+  return {hides, cage, from, taken:new Set([...hides,cage].map(c=>c.gx+','+c.gz))};
+}
+// the keys are somewhere new every round: far from the start and from each other
+function pickKeys(){
+  const P=L.plan, steps=c=>P.from.get(c.gz*L.w+c.gx)??0, ok=L.open.filter(c=>steps(c)>=6 && !P.taken.has(c.gx+','+c.gz) && !'EPM'.includes(L.grid[c.gz][c.gx]) && dist(c.x,c.z,L.exit.x,L.exit.z)>4), n=G.mode==='monster'?5:L.keys.length;
+  let best=null; for(let t=0;t<40;t++){ const set=[...ok].sort(()=>Math.random()-0.5).slice(0,n); let near=99; set.forEach((a,i)=>set.forEach((b,j)=>{ if(j>i) near=Math.min(near,dist(a.x,a.z,b.x,b.z)); })); const s=Math.min(near,18)+Math.random()*4; if(!best || s>best.s) best={set,s}; }
+  return best.set.length===n ? best.set.map(c=>({x:c.x,z:c.z})) : L.keys.map(k=>({x:k.x,z:k.z}));
+}
+// step into a hiding spot and keep still: nothing can find you, for a while. It doesn't work if it saw you go in.
+const hidden=p=>!!p.hide?.on;
+function updateHiding(dt,hunters){
+  for(const p of G.players.values()){
+    const at=p.role==='survivor' && (p.y||0)<1 ? L.plan.hides.find(h=>dist(p.x,p.z,h.x,h.z)<HIDE_R) : null;
+    p.puffed=Math.max(0,(p.puffed||0)-dt);
+    if(!at){ p.hide=null; continue; }
+    if(p.hide?.at!==at) p.hide={at, still:0, left:p.puffed>0?0:HIDE_MAX, seen:hunters.some(m=>m.type!=='listener' && dist(m.x,m.z,p.x,p.z)<6 && lineOfSight(m.x,m.z,p.x,p.z))};
+    const h=p.hide; h.still=(p.noise||0)<1.4 ? h.still+dt : 0; h.on=!h.seen && h.left>0 && h.still>0.35;
+    if(h.on && (h.left-=dt)<=0){ h.on=false; p.puffed=5; }
+  }
+}
+// nobody to be found: go to where it last knew someone was, then search around there
+function searchFor(m,dt,speed){
+  if(!m.look || dist(m.x,m.z,m.look.x,m.look.z)<0.6){ const near=L.open.filter(c=>dist(c.x,c.z,m.x,m.z)<13); m.look=m.last||rand(near.length?near:L.open); m.last=null; }
+  walk(m,m.look.x,m.look.z,speed,dt);
+}
+function pickMonMap(){
+  if(G.monMap!=='rotate') return G.monMap;
+  G.monIdx=(G.monIdx+1)%HORROR_LEVELS.length; return HORROR_LEVELS[G.monIdx];
+}
+// whose turn is it to be the monster? whoever has had the fewest turns
+const nextMonster=humans=>[...humans].sort(()=>Math.random()-0.5).reduce((a,b)=>(b.turns||0)<(a.turns||0)?b:a);
+// the monster's roar: for a few seconds it can see everyone, even through walls
+function roar(id){
+  const p=G.players.get(id); if(G.phase!=='play' || G.mode!=='monster' || p?.role!=='monster' || G.grace>0 || G.cool>0) return;
+  G.roar=ROAR_TIME; G.cool=ROAR_WAIT; emit({k:'roar', id, x:p.x, z:p.z});
+}
+const useRoar=()=>doAct('roar');
+// a friend standing at the cage breaks it open
+function updateCage(dt,all){
+  const C=L.plan.cage, inside=all.filter(p=>p.role==='caged'); if(!C || !inside.length){ G.free=0; return; }
+  const pal=all.find(p=>p.role==='survivor' && dist(p.x,p.z,C.x,C.z)<2.1 && (p.y||0)<1.5);
+  G.free=pal ? (G.free||0)+dt/FREE_TIME : Math.max(0,(G.free||0)-dt/2);
+  if(G.free<1) return;
+  G.free=0; pal.score+=3*inside.length;
+  for(const p of inside){ p.role='survivor'; p.safe=3; p.at=null; p.path=[]; p.legs=null; p.busy=false; }
+  emit({k:'free', id:pal.id, a:pal.name, n:inside.length, x:C.x, z:C.z});
+}
+// a bot playing the monster: chases whoever it can see, and prowls when it can't
+function moveBeast(b,dt,all){
+  b.y=0; b.h=1.5; b.hands=[]; if(G.grace>0 || b.full>0 || b.carry) return;
+  const prey=all.filter(p=>p.role==='survivor' && !(p.safe>0) && !hidden(p)), seen=prey.filter(p=>dist(p.x,p.z,b.x,b.z)<18 && lineOfSight(b.x,b.z,p.x,p.z));
+  const t=seen.length ? nearest(b,seen) : G.roar>0 && prey.length ? nearest(b,prey) : null;
+  b.hunt=t ? 2 : Math.max(0,(b.hunt||0)-dt); b.lost=t ? 0 : (b.lost||0)+dt;
+  if(t){ b.look={x:t.x,z:t.z}; b.last=null; }
+  else if(!b.look || dist(b.x,b.z,b.look.x,b.look.z)<0.6){ const C=L.plan.cage, guard=all.some(p=>p.role==='caged') && Math.random()<0.4; b.look=rand(guard ? L.open.filter(c=>dist(c.x,c.z,C.x,C.z)<10) : L.open); }
+  if(b.lost>8 && G.cool<=0) roar(b.id);
+  walk(b,b.look.x,b.look.z,b.hunt>0 ? Math.max(3,G.pace*0.84) : 2.3,dt);
+}
+/* ----- the monster picks monkeys up: it can carry them, throw them, or chomp them (and into the cage they go) ----- */
+const HOLD_MIN=0.8, HOLD_MAX=10;
+const sendTo=(id,msg)=>{ if(id==='host') onHostMsg(msg); else conns.get(id)?.send(msg); };
+function holdPlace(m,side){ const h=(m.hands||[])[side]; return h ? h : [m.x-Math.sin(m.ry)*1.3, (m.y||0)+1.7, m.z-Math.cos(m.ry)*1.3]; }
+function pickUp(m,p,side,grip){
+  if(!p || m.carry) return; p.role='held'; p.by=m.id; p.esc=0; p.hide=null; p.hideT=0; m.carry={id:p.id, side, t:0, grip, v:[0,0,0], at:null};
+  emit({k:'grab', id:p.id, a:p.name, from:m.id, x:p.x, y:p.y||0, z:p.z});
+}
+function dropCarried(m,v,safe){
+  const p=G.players.get(m.carry?.id); m.carry=null; if(!p || p.role!=='held') return;
+  p.role='survivor'; p.by=null; p.safe=safe; const l=Math.hypot(...v), k=l>9?9/l:1; v=v.map(q=>q*k); [p.x,p.z]=collide(p.x,p.z,0.35,0,false);
+  if(p.bot){ p.fly=v; p.at=null; p.path=[]; p.legs=null; p.busy=false; p.hy=0; } else sendTo(p.id,{t:'fling', x:p.x, y:p.y, z:p.z, v});
+}
+function chomp(m){
+  const p=G.players.get(m.carry?.id); if(!p || m.carry.t<HOLD_MIN) return;
+  emit({k:'chomp', id:p.id, a:p.name, from:m.id, x:p.x, y:p.y||0, z:p.z}); m.carry=null; catchPlayer(p,m);
+}
+function carryStep(dt,m,alive){
+  const free=p=>!(p.safe>0) && !hidden(p) && lineOfSight(p.x,p.z,m.x,m.z), c=m.carry;
+  if(!c){
+    if(m.full>0) return;
+    if(m.bot){ const p=alive.find(p=>free(p) && dist(p.x,p.z,m.x,m.z)<1.5); if(p) pickUp(m,p,1,false); return; }
+    for(const side of [0,1]) if((m.g||0)>>side&1){ const h=m.hands?.[side]; if(!h) continue; // a squeezed hand close to a monkey
+      const p=alive.find(p=>free(p) && dist(p.x,p.z,h[0],h[2])<0.8 && h[1]>(p.y||0)-0.3 && h[1]<(p.y||0)+1.2); if(p) return pickUp(m,p,side,true); }
+    return;
+  }
+  const p=G.players.get(c.id); if(!p || p.role!=='held'){ m.carry=null; return; }
+  c.t+=dt; const h=holdPlace(m,c.side); if(c.at) c.v=c.v.map((v,i)=>v+((h[i]-c.at[i])/dt-v)*Math.min(1,dt*12)); c.at=[...h];
+  p.x=h[0]; p.z=h[2]; p.y=Math.max(0,h[1]-0.3); p.h=p.y+0.55; p.hands=[];
+  if(p.bot) p.esc+=dt/7;
+  if(p.esc>=1 || c.t>HOLD_MAX){ emit({k:'slip', id:p.id, a:p.name, from:m.id}); dropCarried(m,[Math.sin(m.ry)*-2,2,Math.cos(m.ry)*-2],2.5); m.full=2; return; }
+  if(m.bot){ if(c.t>2.6) chomp(m); }
+  else if(c.grip && !((m.g||0)>>c.side&1)){ emit({k:'throw', id:p.id, a:p.name, from:m.id, x:p.x, y:p.y, z:p.z}); dropCarried(m,[c.v[0]*1.3,c.v[1]*1.3+1,c.v[2]*1.3],1.2); m.full=0.7; }
+}
+// something a player asked to do
+function act(id,a){
+  const p=G.players.get(id); if(!p || G.phase!=='play' || G.mode!=='monster') return;
+  if(a==='wriggle'){ if(p.role!=='held') return; const now=performance.now(); if(now-(p.wT||0)<80) return; p.wT=now; p.esc+=0.1; return; }
+  if(p.role!=='monster' || G.grace>0) return;
+  if(a==='roar') return roar(id);
+  if(a==='chomp') return p.carry && chomp(p);
+  if(a==='throw' && p.carry){ const q=G.players.get(p.carry.id), f=[-Math.sin(p.ry),-Math.cos(p.ry)]; emit({k:'throw', id:q?.id, a:q?.name, from:id, x:p.x, y:1.5, z:p.z}); dropCarried(p,[f[0]*7.5,3.6,f[1]*7.5],1.2); p.full=0.7; return; }
+  if(a==='grab' && !p.carry && !(p.full>0)){ // laptops: the nearest monkey in front of you
+    const f=[-Math.sin(p.ry),-Math.cos(p.ry)]; let best=null;
+    for(const q of G.players.values()){ if(q.role!=='survivor' || q.safe>0) continue; const dx=q.x-p.x, dz=q.z-p.z, d=Math.hypot(dx,dz); if(d<3 && Math.abs((q.y||0)-(p.y||0))<1.6 && (d<1 || (dx*f[0]+dz*f[1])/d>0.6) && lineOfSight(q.x,q.z,p.x,p.z) && (!best || d<best.d)) best={q,d}; }
+    if(best) pickUp(p,best.q,1,false);
+  }
+}
+const doAct=a=>{ if(isHost) act('host',a); else if(hostConn?.open) hostConn.send({t:'act',a}); };
+
+/* ----- being carried, and carrying, as everyone sees it ----- */
+let flungAt=-9999, heldFor=0, shake={t:0,last:null};
+const HP=new THREE.Vector3();
+// where a held monkey hangs: in your own hand, or in the claw of the monster you are watching
+function holdPoint(byId,out){
+  const by=S.players.find(p=>p.id===byId); if(!by) return null;
+  if(byId===myId){ if(!renderer.xr.isPresenting) return view.hands ? out.copy(view.hands[1]) : null; const h=hands.find(h=>h.side===(by.cs===1?'left':'right')); return h ? (armsOn()?out.copy(mine[h.side].mesh.position):h.grip.getWorldPosition(out)) : null; }
+  const claw=avatars.get(byId)?.g.userData.rig?.claw; return claw ? claw.getWorldPosition(out) : null;
+}
+function rideInHand(dt,me){
+  const by=me.by, at=holdPoint(by,HP); rig.updateMatrixWorld(true); camera.getWorldPosition(headPos); body.vel.set(0,0,0); body.zip=body.track=null; body.sliding=0; view.grip=null; gt.fresh=true;
+  const mon=S.players.find(p=>p.id===by); if(!at || !mon) return;
+  if(heldFor===0){ const yaw=mon.ry+Math.PI; if(renderer.xr.isPresenting) turn(yaw-localPose().ry); else { camera.rotation.y=yaw-rig.rotation.y; camera.rotation.x=0.42; } rig.updateMatrixWorld(true); camera.getWorldPosition(headPos); } // look it in the eye
+  heldFor+=dt; at.y+=0.12; const k=heldFor<0.05?1:1-Math.exp(-dt*14); rig.position.addScaledVector(at.sub(headPos),k); body.y=armsOn()?headPos.y-ARMS.eyeHeight*rig.scale.x:rig.position.y+dropW();
+  // struggle: tap Space, or shake your hands
+  if(renderer.xr.isPresenting){ let sp=0; const now=hands.filter(h=>h.side).map(h=>h.grip.position.clone()); if(shake.last?.length===now.length) now.forEach((p,i)=>sp=Math.max(sp,p.distanceTo(shake.last[i])/Math.max(dt,1e-3))); shake.last=now; if(sp>1.1) shake.t+=dt; if(shake.t>0.13){ shake.t=0; doAct('wriggle'); } }
+  else { const sp=!!keysDown.Space; if(sp && !body.wasSpace){ doAct('wriggle'); view.shake=0.25; puff(500,1200,0.08,0.06); } body.wasSpace=sp; }
+}
+function flung(m){ flungAt=performance.now(); heldFor=0; placeAt(m); body.y=m.y; rig.position.y=m.y-dropW(); body.vel.set(...m.v); body.rose=false; }
 const nearest=(m,list)=>list.reduce((a,b)=>dist(m.x,m.z,a.x,a.z)<dist(m.x,m.z,b.x,b.z)?a:b);
 function moveMonster(m,dt){
-  const alive=[...G.players.values()].filter(p=>p.role==='survivor' && !(p.safe>0));
-  if(!alive.length || G.grace>0) return;
-  const near=nearest(m,alive), type=m.type;
+  const out=[...G.players.values()].filter(p=>p.role==='survivor' && !(p.safe>0)), alive=out.filter(p=>!hidden(p)), type=m.type;
+  if(!out.length || G.grace>0) return;
+  if(!alive.length){ if(type!=='watcher' || !watched(m)) searchFor(m,dt,1.5); m.goal=null; return; } // everyone is hiding: it searches
+  const near=nearest(m,alive);
   const d=dist(m.x,m.z,near.x,near.z), got=G.keys.filter(Boolean).length;
-  let target=near, speed=1.2+got*0.4;
+  let target=near, speed=1.2+got*0.4; m.look=null; m.last={x:near.x,z:near.z};
   if(type==='watcher') speed = watched(m) ? 0 : (G.monsters.length>1?2.0:2.8)+got*0.2;
   if(type==='crawler'){
     if(d<6 || (d<14 && lineOfSight(m.x,m.z,near.x,near.z))) { speed=2.1+got*0.2; m.goal={x:near.x,z:near.z}; }
@@ -3542,7 +3790,9 @@ function moveBots(dt){
   const all=[...G.players.values()], tagMode=isTag(G.mode); let nav=null;
   if((G.fieldT=(G.fieldT||0)-dt)<=0){ G.fields=new Map(); G.fieldT=0.3; }
   for(const b of all){
+    if(b.bot && b.role==='monster') moveBeast(b,dt,all);
     if(!b.bot || b.role!=='survivor') continue;
+    if(b.fly){ const v=b.fly; v[1]-=9.8*dt; [b.x,b.z]=collide(b.x+v[0]*dt,b.z+v[2]*dt,0.35,0,false); b.y=Math.max(0,b.y+v[1]*dt); b.h=b.y+botHeight(); b.hands=[]; if(b.y<=0){ b.fly=null; b.at=null; b.hy=0; } continue; }
     nav=nav||L.nav; b.path=b.path||[]; b.think=(b.think||0)-dt;
     if(!b.at) b.at=nav.at(b.x,b.y||0,b.z);
     let speed=G.pace*0.92;
@@ -3562,10 +3812,15 @@ function moveBots(dt){
       if(!b.path.length && !b.legs?.length || (b.think<=0 && close<9)){ b.think=1.2+Math.random(); plan(routeAway(b,threats)); }
       if(close>16) speed*=0.7; // jog when nobody is chasing
     } else {
-      const mon=all.find(p=>p.role==='monster'), wanted=L.keys.filter((k,i)=>!G.keys[i]);
-      const k=wanted.length ? wanted.reduce((a,c)=>dist(b.x,b.z,a.x,a.z)<dist(b.x,b.z,c.x,c.z)?a:c) : L.exit;
+      const mon=all.find(p=>p.role==='monster'), wanted=G.keyAt.filter((k,i)=>!G.keys[i] && (G.spotted.has(i) || (dist(b.x,b.z,k.x,k.z)<8 && lineOfSight(b.x,b.z,k.x,k.z) && G.spotted.add(i)))), left=G.keys.some(q=>!q), C=L.plan.cage, danger=mon && G.grace<=0 ? dist(b.x,b.z,mon.x,mon.z) : 99;
+      let k=wanted.length ? wanted.reduce((a,c)=>dist(b.x,b.z,a.x,a.z)<dist(b.x,b.z,c.x,c.z)?a:c) : left ? (b.exp && dist(b.x,b.z,b.exp.x,b.exp.z)>2 ? b.exp : b.exp=[rand(L.open),rand(L.open),rand(L.open)].sort((p,q)=>dist(q.x,q.z,b.x,b.z)-dist(p.x,p.z,b.x,b.z))[1]) : L.exit;
+      // the nearest one goes to break friends out, if the monster isn't standing there
+      if(all.some(p=>p.role==='caged') && (!mon || dist(mon.x,mon.z,C.x,C.z)>6) && all.every(p=>p===b || !p.bot || p.role!=='survivor' || dist(p.x,p.z,C.x,C.z)>=dist(b.x,b.z,C.x,C.z))) k=C;
+      // sometimes it slips into a hiding spot instead of running
+      if(!(b.hideT>0) && danger<11 && danger>4 && b.think<=0 && Math.random()<0.3 && !lineOfSight(b.x,b.z,mon.x,mon.z)){ const h=L.plan.hides.find(h=>dist(h.x,h.z,b.x,b.z)<9 && dist(h.x,h.z,mon.x,mon.z)>danger); if(h){ b.hideAt=h; b.hideT=6+Math.random()*6; b.think=0; } }
+      if(b.hideT>0){ b.hideT-=dt; k=b.hideAt; if(danger<2.2) b.hideT=0; if(dist(b.x,b.z,k.x,k.z)<0.4){ b.hopT=1; b.path=[]; b.legs=null; b.think=0.5; b.y=0; b.h=botHeight(); b.hy=0; b.hands=[]; b.ry=k.ry+Math.PI; continue; } }
       speed=Math.min(4.2,speed);
-      if(b.think<=0 || !b.path.length){ b.think=0.8+Math.random()*0.5; plan(mon && G.grace<=0 && dist(b.x,b.z,mon.x,mon.z)<7 ? routeAway(b,[mon]) : routeTo(b,nav.at(k.x,0,k.z))); }
+      if(b.think<=0 || !b.path.length){ b.think=0.8+Math.random()*0.5; plan(danger<7 && !(b.hideT>0) ? routeAway(b,[mon]) : routeTo(b,nav.at(k.x,0,k.z))); }
       if(!b.path.length && !b.legs?.length && dist(b.x,b.z,k.x,k.z)>0.3 && dist(b.x,b.z,k.x,k.z)<3){ b.x+=(k.x-b.x)*Math.min(1,dt*3); b.z+=(k.z-b.z)*Math.min(1,dt*3); }
     }
     if(b.fast>0) speed*=1.25;
@@ -3622,15 +3877,19 @@ function step(dt){
   }
   const alive=all.filter(p=>p.role==='survivor');
   for(const p of alive){
-    L.keys.forEach((k,i)=>{ if(!G.keys[i] && dist(p.x,p.z,k.x,k.z)<1){ G.keys[i]=true; p.score+=5; emit({k:'key', id:p.id, a:p.name, x:k.x, z:k.z}); } });
+    G.keyAt.forEach((k,i)=>{ if(G.keys[i] || dist(p.x,p.z,k.x,k.z)>=1) return; G.keys[i]=true; p.score+=5; emit({k:'key', id:p.id, a:p.name, x:k.x, z:k.z});
+      // a key brings back everyone who ran out of lives
+      if(G.mode==='horror') for(const q of all) if(q.role==='ghost'){ q.role='survivor'; q.lives=1; q.safe=3; sendSpawn(q, rand(L.spawns)); emit({k:'back', id:q.id, a:q.name}); } });
   }
   const wasOpen=G.exitOpen; G.exitOpen = G.keys.every(Boolean); if(G.exitOpen && !wasOpen) emit({k:'exit'});
   if(G.mode==='monster'){
     const mon=all.find(p=>p.role==='monster');
-    const grabs=p=>dist(p.x,p.z,mon.x,mon.z)<1.5 || (mon.hands||[]).some(h=>h && dist(p.x,p.z,h[0],h[2])<0.5 && h[1]<(p.y||0)+1);
-    if(mon && G.grace<=0) for(const p of alive) if(grabs(p) && lineOfSight(p.x,p.z,mon.x,mon.z)) catchPlayer(p);
+    if(mon?.bot) updateHiding(dt,[mon]); G.roar=Math.max(0,G.roar-dt); G.cool=Math.max(0,G.cool-dt);
+    if(mon) mon.full=Math.max(0,(mon.full||0)-dt);
+    if(mon && G.grace<=0) carryStep(dt,mon,alive);
+    updateCage(dt,all);
     G.timer-=dt;
-  } else G.monsters.forEach(m=>moveMonster(m,dt));
+  } else { updateHiding(dt,G.monsters); G.monsters.forEach(m=>moveMonster(m,dt)); }
   if(G.exitOpen && alive.some(p=>p.role==='survivor' && dist(p.x,p.z,L.exit.x,L.exit.z)<1.3)){
     alive.forEach(p=>p.score+=20);
     if(G.mode==='horror'){
@@ -3640,23 +3899,25 @@ function step(dt){
     }
     else endRound('The survivors escaped!');
   }
-  else if(!all.some(p=>p.role==='survivor')) endRound(G.mode==='monster'?'The monster wins!':'Out of lives! Try '+L.name+' again.');
-  else if(G.mode==='monster' && G.timer<=0) endRound('The survivors outlasted the monster!');
+  else if(!all.some(p=>p.role==='survivor' || p.role==='held')){ if(G.mode==='monster') all.forEach(p=>{ if(p.role==='monster') p.score+=20; }); endRound(G.mode==='monster'?'The monster wins!':'Out of lives! Try '+L.name+' again.'); }
+  else if(G.mode==='monster' && G.timer<=0){ alive.forEach(p=>p.score+=10); endRound('The survivors outlasted the monster!'); }
 }
 function snapshot(){
   const top=Math.max(1,...[...G.players.values()].map(p=>p.score));
   return { phase:G.phase, mode:G.mode, level:G.level, playLevel:L.i, round:G.round, keys:G.keys, exitOpen:G.exitOpen,
-    timer:Math.ceil(G.timer), result:G.result, nextMap:nextTagName(), it:G.it, grace:Math.ceil(G.grace), count:isTag(G.mode)&&!G.started?Math.ceil(G.immune):0,
+    timer:Math.ceil(G.timer), result:G.result, nextMap:nextMapName(), it:G.it, grace:Math.ceil(G.grace), count:isTag(G.mode)&&!G.started?Math.ceil(G.immune):0,
     nanas:G.nanas.filter(n=>!(n.wait>0)).map(n=>[n.x,n.y,n.z]),
+    keyAt:G.keyAt.map(k=>[k.x,k.z]), roar:Math.ceil(G.roar), cool:Math.ceil(G.cool), free:r3(G.free),
     monsters:G.monsters.map(m=>({type:m.type, x:r3(m.x), z:r3(m.z), ry:r3(m.ry)})),
     players:[...G.players.values()].map(p=>({id:p.id,name:p.name,bot:p.bot?1:0,x:r3(p.x),z:r3(p.z),y:r3(p.y||0),h:r3(p.h),ry:r3(p.ry),rx:r3(p.rx||0),fur:p.fur,
-      hands:(p.hands||[]).map(h=>h&&h.map(r3)),role:p.role,lives:p.lives??LIVES, it:G.phase!=='lobby'&&isTag(G.mode)&&isIt(p)?1:0, fast:p.fast>0?1:0,
+      hands:(p.hands||[]).map(h=>h&&h.map(r3)),role:p.role,lives:p.lives??LIVES, it:G.phase!=='lobby'&&isTag(G.mode)&&isIt(p)?1:0, fast:p.fast>0?1:0, by:p.role==='held'?p.by:0, esc:p.role==='held'?Math.round(p.esc*100):0, cs:p.carry?p.carry.side+1:0,
+      hid:!p.hide || G.phase!=='play' ? 0 : p.hide.on ? Math.ceil(p.hide.left) : p.hide.seen ? -1 : p.hide.left<=0 ? -2 : -3,
       score:p.score, got:Math.round(p.got), crown:p.score===top?1:0})) };
 }
 let lastTick=performance.now();
 function hostTick(){
   const now=performance.now(), dt=Math.min(0.1,(now-lastTick)/1000); lastTick=now;
-  const me=G.players.get('host'); Object.assign(me, localPose());
+  const me=G.players.get('host'); if(me.role==='held'){ const q=localPose(); me.ry=q.ry; me.rx=q.rx; } else Object.assign(me, localPose());
   step(dt);
   const s=snapshot(); applyState(s);
   conns.forEach(c=>{ if(c.open) c.send({t:'state', s}); });
@@ -3669,7 +3930,7 @@ function clientTick(){
   if(now-lastHeard>10000) return lostRoom('Lost the connection to the host.');
   if(!hostConn?.open || !L) return;
   const p=localPose();
-  hostConn.send({t:'pose', round:seenRound, p:[r3(p.x),r3(p.h),r3(p.z)], y:r3(p.y), ry:r3(p.ry), rx:r3(p.rx), hands:p.hands.map(h=>h&&h.map(r3))});
+  hostConn.send({t:'pose', round:seenRound, p:[r3(p.x),r3(p.h),r3(p.z)], y:r3(p.y), ry:r3(p.ry), rx:r3(p.rx), g:p.g, hands:p.hands.map(h=>h&&h.map(r3))});
 }
 
 /* ================= showing the state (everyone) ================= */
@@ -3677,7 +3938,9 @@ function applyState(s){
   const first=!S; S=s;
   if(!L || L.i!==s.playLevel) buildLevel(s.playLevel);
   if(first && !isHost) placeAt(L.spawns[0]);
-  keyMeshes.forEach((m,i)=>m.visible = !isTag(s.mode) && s.phase==='play' && !s.keys[i]);
+  keyMeshes.forEach((m,i)=>{ m.visible = !isTag(s.mode) && s.phase==='play' && !s.keys[i]; const k=s.keyAt?.[i]; if(k){ m.position.x=k[0]; m.position.z=k[1]; } });
+  while(keyMeshes.length<(s.keyAt?.length||0)){ const k=s.keyAt[keyMeshes.length]; keyMeshes.push(makeKey({x:k[0],z:k[1]})); }
+  if(cageMesh) cageMesh.visible = s.mode==='monster' && s.phase!=='lobby';
   exitMesh.visible = !isTag(s.mode) && s.phase!=='lobby';
   exitMesh.material.color.set(s.exitOpen?0x33ff66:0x551111);
   const ids=new Set(), me=s.players.find(p=>p.id===myId);
@@ -3711,7 +3974,7 @@ function applyState(s){
   });
 
   if(me){
-    const alive=me.role!=='ghost';
+    const alive=me.role!=='ghost' && me.role!=='caged';
     const lostLife = s.mode==='horror' && myLives!==null && me.lives<myLives;
     if(s.round===seenRound && ((wasAlive && !alive) || lostLife)) caught();
     wasAlive=alive; myLives=me.lives;
@@ -3745,20 +4008,12 @@ function setHud(lines){
   const [a,b]=$('hudTop').children; if(a.textContent!==lines[0]) a.textContent=lines[0]; const t=lines.slice(1).filter(x=>x && !/^(A\/Enter|Y:)/.test(x)).join('  \u00b7  '); if(b.textContent!==t) b.textContent=t;
 }
 function updateText(s,me){
-  const mode=MODES.find(m=>m[0]===s.mode)[1], levelName=LEVELS[HORROR_LEVELS[s.level]].name, level=isTag(s.mode)?s.nextMap:'Level '+(s.level+1)+': '+levelName;
-  const names=s.players.map(p=>p.name).join(', ');
-  if($('players').dataset.n!==names){
-    $('players').dataset.n=names; $('players').textContent='In room: '+names;
-    if(isHost){
-      const v=$('who').value;
-      $('who').replaceChildren(new Option('Random','random'), ...s.players.map(p=>new Option(p.name,p.id)));
-      $('who').value=[...$('who').options].some(o=>o.value===v)?v:'random'; G.who=$('who').value;
-    }
-  }
-  $('levelText').textContent = isTag(s.mode) ? '' : 'Level '+(s.level+1)+' of '+HORROR_LEVELS.length+': '+levelName;
-  if(isHost){ $('mode').value=s.mode; $('whoWrap').classList.toggle('hide',s.mode!=='monster'); $('restart').classList.toggle('hide',isTag(s.mode)||s.level===0); $('mapWrap').classList.toggle('hide',!isTag(s.mode)); $('tagmap').value=String(G.tagMap); }
+  const mode=MODES.find(m=>m[0]===s.mode)[1], levelName=LEVELS[HORROR_LEVELS[s.level]].name, level=s.mode!=='horror'?s.nextMap:'Level '+(s.level+1)+': '+levelName;
+  const names=s.players.filter(p=>!p.bot).map(p=>p.name).join('|');
+  if($('players').dataset.n!==names){ $('players').dataset.n=names; $('players').replaceChildren(...names.split('|').map(n=>{ const e=document.createElement('span'); e.textContent=n; return e; })); }
+  if(!$('lobby').classList.contains('hide')) updateRoom();
   const hostHint=isHost?'A/Enter: start     Y: menu':'Y: menu - the host starts the game';
-  if(s.phase==='lobby') return setHud([s.result || 'Lobby', 'Room '+$('code').textContent+' - '+s.players.length+' in - next: '+mode+(isTag(s.mode)?'':' - level '+(s.level+1)), hostHint]);
+  if(s.phase==='lobby') return setHud([s.result || 'Lobby', 'Room '+$('code').textContent+' - '+s.players.length+' in - next: '+mode+' - '+(s.mode==='horror'?'level '+(s.level+1):s.nextMap), hostHint]);
   if(s.phase==='over') return setHud([s.result, isTag(s.mode)?ranked().slice(0,3).map((p,i)=>(i+1)+'. '+p.name+' '+p.score).join('   '):'Next: '+mode+' - '+level, hostHint]);
   const keys=s.keys.filter(Boolean).length+'/'+s.keys.length;
   if(isTag(s.mode)){
@@ -3767,12 +4022,22 @@ function updateText(s,me){
     if(s.mode==='infect') return setHud([me?.it?'Infect everyone!':'Survive!', free+(free===1?' survivor left':' survivors left')+'  -  '+time]);
     return setHud([me?.it?'YOU ARE IT! Tag someone':(it[0]?.name||'?')+' is it - run!', time+' left'+(me?.fast?'  -  SPEED BOOST':'')]);
   }
-  if(me?.role==='ghost') return setHud([s.mode==='horror'?'Out of lives':'You were caught', 'You are a ghost until the round ends']);
-  if(me?.role==='monster') return setHud([s.grace>0?'Wake up in '+s.grace+'...':'Hunt them all', 'Keys taken '+keys+' - '+s.timer+'s']);
+  const inCage=s.players.filter(p=>p.role==='caged' || p.role==='held').length, vrNow=renderer.xr.isPresenting;
+  if(me?.role==='ghost') return setHud(['Out of lives', "You're a ghost until a friend finds a key"]);
+  if(me?.role==='caged') return setHud([s.free>0?'Breaking out... '+Math.round(s.free*100)+'%':"You're in the cage!", s.free>0?'Hold on!':'A friend at the cage can break you out', s.timer+'s left']);
+  if(me?.role==='held') return setHud(['IT HAS GOT YOU!', (vrNow?'Shake your hands':'Tap SPACE fast')+' to wriggle free', '\u25a0'.repeat(Math.min(10,Math.round(me.esc/10)))+'\u25a1'.repeat(10-Math.min(10,Math.round(me.esc/10)))]);
+  if(me?.role==='monster' && me.cs){ const q=s.players.find(p=>p.role==='held' && p.by===me.id); return setHud(['You caught '+(q?.name||'one')+'!', vrNow?'Trigger = chomp  -  let go to throw':'Click = chomp  -  E = throw', q?'Wriggling free: '+Math.min(100,q.esc)+'%':'']); }
+  if(me?.role==='monster') return setHud([s.grace>0?'Wake up in '+s.grace+'...':s.exitOpen?'Guard the exit!':'Hunt them all', 'Caught '+inCage+' of '+(s.players.length-1)+'  -  keys '+keys+'  -  '+s.timer+'s', s.grace>0?'':s.roar>0?'You can see everyone!':s.cool>0?'Roar in '+s.cool:(vrNow?'Squeeze to grab  -  A = roar':'Click to grab  -  R = roar')]);
+  // hiding
+  if(me?.hid>0) return setHud(['Hidden  '+me.hid, "Keep still. It can't find you"]);
+  if(me?.hid===-1) return setHud(['It saw you go in!', 'Run!']);
+  if(me?.hid===-2) return setHud(['It can hear you breathing!', 'Get out and run!']);
+  if(me?.hid===-3) return setHud(['Keep still to hide', 'Keys '+keys]);
+  if(s.mode==='monster' && s.free>0 && L.plan.cage && dist(me?.x??99,me?.z??99,L.plan.cage.x,L.plan.cage.z)<2.2) return setHud(['Breaking the cage... '+Math.round(s.free*100)+'%', 'Stay here!']);
   if(s.mode==='horror') return setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys,
     s.grace>0 ? 'Level '+(s.level+1)+': '+levelName+' - it wakes in '+s.grace : 'Lives '+(me?.lives??LIVES)+' of '+LIVES,
     s.grace>0 ? LEVELS[L.i].hint||'' : '']);
-  setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys, s.grace>0?'It wakes in '+s.grace+'...':s.timer+'s left']);
+  setHud([s.exitOpen?'Exit open - ESCAPE!':'Find the keys  '+keys, s.grace>0?'It wakes in '+s.grace+'...':(inCage?inCage+' in the cage: go and free them!  -  ':'')+s.timer+'s left']);
 }
 
 /* ================= local player ================= */
@@ -4075,9 +4340,9 @@ function showArms(on){
 function localPose(){
   rig.updateMatrixWorld(true);
   camera.getWorldPosition(headPos); camera.getWorldQuaternion(quat); eu.setFromQuaternion(quat,'YXZ');
-  if(!renderer.xr.isPresenting){ const hs=[0,1].map(i=>view.hands && (view.grip || (view.grabT>0 && view.side===(i?1:-1))) ? view.hands[i].toArray() : null); return {x:headPos.x, z:headPos.z, y:body.y, h:body.y+FLAT.eye*rig.scale.x, ry:eu.y, rx:eu.x, hands:hs}; }
+  if(!renderer.xr.isPresenting){ const hs=[0,1].map(i=>view.hands && (view.grip || (view.carry && i) || (view.grabT>0 && view.side===(i?1:-1))) ? view.hands[i].toArray() : null); return {x:headPos.x, z:headPos.z, y:body.y, h:body.y+FLAT.eye*rig.scale.x, ry:eu.y, rx:eu.x, g:0, hands:hs}; }
   const hs=['left','right'].map(side=>{ const h=hands.find(h=>h.side===side); return h ? (armsOn()?mine[side].mesh.position:h.grip.getWorldPosition(tmp)).toArray() : null; });
-  return {x:headPos.x, z:headPos.z, y:body.y, h:headPos.y, ry:eu.y, rx:eu.x, hands:hs};
+  return {x:headPos.x, z:headPos.z, y:body.y, h:headPos.y, ry:eu.y, rx:eu.x, g:(mine.left.grip?1:0)|(mine.right.grip?2:0), hands:hs};
 }
 // in Be the monster, the monster player is big and everyone else is small
 const BIG=1.6, SMALL=0.6;
@@ -4153,11 +4418,13 @@ function controls(dt){
       if(side==='left'){
         if(Math.hypot(x,y)>0.15){ mx=x; mz=y; }
         if(tapped(4)) hostAction('mode');
+        if(tapped(0)) doAct('chomp');
       } else {
         if(Math.abs(x)>0.7){ if(snapReady){ turn(x>0?-Math.PI/6:Math.PI/6); snapReady=false; } } else if(Math.abs(x)<0.3) snapReady=true;
-        if(tapped(4)) hostAction('start');
+        if(tapped(4)){ if(S?.phase==='play' && S.players.find(p=>p.id===myId)?.role==='monster') useRoar(); else hostAction('start'); }
         if(tapped(5)) toggleTorch();
-        body.vrJump=pressed(0);
+        if(tapped(0)) doAct('chomp');
+        body.vrJump=pressed(0) && !view.carry;
       }
     }
   } else {
@@ -4169,8 +4436,18 @@ function controls(dt){
   const arms=armsOn(); showArms(arms);
   if(ui.open) return updateMenu();
   if(!session) flatCamera(dt);
-  if(arms) return armMove(dt, me?.role, me?.role==='monster' && S.grace>0);
-  return flatMove(dt, mx, mz, sprint, me);
+  if(me?.role==='held' && S.phase==='play' && performance.now()-flungAt>400) return rideInHand(dt,me);
+  heldFor=0;
+  if(arms) armMove(dt, me?.role, me?.role==='monster' && S.grace>0); else flatMove(dt, mx, mz, sprint, me);
+  if(me?.role==='caged' && S.phase==='play' && L.plan.cage) stayInCage();
+}
+// caught: you can move about inside the cage, but not leave it
+function stayInCage(){
+  const C=L.plan.cage; rig.updateMatrixWorld(true); camera.getWorldPosition(headPos);
+  const dx=headPos.x-C.x, dz=headPos.z-C.z, d=Math.hypot(dx,dz), up=Math.max(0,body.y-0.7);
+  if(d>0.6){ const k=0.6/d-1; rig.position.x+=dx*k; rig.position.z+=dz*k; body.vel.x*=0.3; body.vel.z*=0.3; }
+  if(up){ body.y-=up; rig.position.y-=up; body.vel.y=Math.min(0,body.vel.y); }
+  if(d>0.6 || up){ headPos.x=C.x+dx*Math.min(1,0.6/d); headPos.z=C.z+dz*Math.min(1,0.6/d); headPos.y-=up; gt.lastHead.copy(headPos); gt.lastPos.copy(rig.position); if(d>1.5) gt.fresh=true; }
 }
 // ---- laptops (and thumbstick VR): run, sprint, jump, slide, climb, swing, and kick off walls ----
 const FLAT={ eye:0.95, run:5.2, sprint:6.9, jump:6.3, gravity:14, climb:3.8, bar:3.2, coyote:0.13, buffer:0.15, kick:5.4 };
@@ -4307,6 +4584,7 @@ function flatCamera(dt){
   const sp=Math.hypot(body.vel.x,body.vel.z), low=body.sliding>0||body.onSlide||body.track?0.38:0;
   view.dip*=Math.exp(-dt*9); view.step*=Math.exp(-dt*13); view.low+=(low-view.low)*Math.min(1,dt*10); view.lean*=Math.exp(-dt*5);
   const bob=-Math.abs(Math.sin(view.phase))*0.045*view.run;
+  if(view.shake>0){ view.shake=Math.max(0,view.shake-dt*0.8); view.lean+=(Math.random()-0.5)*0.05*view.shake; view.dip+=(Math.random()-0.5)*0.05*view.shake; }
   camera.position.set(0, FLAT.eye-view.low+bob+(view.dip+view.step)/rig.scale.x, 0); camera.rotation.z=view.lean+Math.sin(view.phase)*0.006*view.run;
   const want=75+Math.max(0,Math.min(16,(sp-4.5)*2.6)); view.fov+=(want-view.fov)*Math.min(1,dt*5);
   if(Math.abs(camera.fov-view.fov)>0.05){ camera.fov=view.fov; camera.updateProjectionMatrix(); }
@@ -4324,12 +4602,13 @@ function viewHands(dt,k){
     const r=view.run; X=mixN(X,0.24,r); Z=mixN(Z,down?mixN(0.66,0.12,u):mixN(0.12,0.66,u*u*(3-2*u)),r); Y=mixN(Y,down?mixN(-0.28,-0.6,Math.min(1,u*2.4)):mixN(-0.6,-0.28,u)+0.2*Math.sin(Math.PI*u),r);
     X=mixN(X,0.46,view.air); Y=mixN(Y,-0.2-0.1*Math.max(-1,Math.min(1,body.vel.y/8)),view.air); Z=mixN(Z,0.52,view.air);
     if(body.sliding>0||body.onSlide||body.track){ X=0.42; Y=s>0?-0.2:-0.3; Z=0.42; }
-    if(view.grabT>0 && s===view.side){ const q=Math.sin(Math.PI*view.grabT**0.7); X=mixN(X,0.07,q); Y=mixN(Y,-0.1,q); Z=mixN(Z,1.02,q); }
+    if(view.carry && s>0){ X=0.14; Y=-0.36+Math.sin(t*9)*0.012; Z=0.9; }
+    else if(view.grabT>0 && s===view.side){ const q=Math.sin(Math.PI*view.grabT**0.7); X=mixN(X,0.07,q); Y=mixN(Y,-0.1,q); Z=mixN(Z,1.02,q); }
     return headPos.clone().addScaledVector(VR,s*X*k).addScaledVector(VU,Y*k).addScaledVector(VF,Z*k);
   });
 }
 // click to grab: your hand shoots out, which tags people from a little further away
-function grab(){ if(view.grabT>0 || !S || ui.open) return; view.grabT=1; view.side*=-1; puff(700,1900,0.12,0.09,0.8); }
+function grab(){ if(view.grabT>0 || !S || ui.open) return; if(S.players.find(p=>p.id===myId)?.role==='monster') doAct(view.carry?'chomp':'grab'); if(view.carry) return; view.grabT=1; view.side*=-1; puff(700,1900,0.12,0.09,0.8); }
 
 /* ================= pictures and secret code ================= */
 const faceHash = () => localStorage.getItem('ll-facehash') || FACE_CODE_HASH;
@@ -4387,7 +4666,7 @@ function closeMenu(){ ui.open=false; uiMesh.visible=false; hud.visible=true; las
 function updateMenu(){
   let over='';
   for(const h of hands) if(h.side){ const b=aim(h.c); if(b) over=b.id; }
-  const key=over+(S?S.phase+S.mode+S.level:'none');
+  const key=over+(S?S.phase+S.mode+S.level+S.nextMap+S.players.length:'none');
   if(over!==ui.hover || key!==ui.key){ ui.hover=over; ui.key=key; drawMenu(); }
 }
 function setMove(v){
@@ -4399,98 +4678,87 @@ function tune(key,prop,step,min,max){
   ARMS[prop]=Math.round(Math.max(min,Math.min(max,ARMS[prop]+step))*100)/100;
   localStorage.setItem(key,ARMS[prop]); gt.fresh=true;
 }
-// changing mode or map in the middle of a round goes back to the lobby first
-function change(what){
-  if(G.phase==='play'){ goLobby(); openMenu(); }
-  hostAction(what);
-}
 function ask(title,done){ ui.page='keys'; ui.typed=''; ui.ask={title,done}; }
+const VRTABS=[['main','Play'],['pics','Faces'],['set','Settings'],['rooms','Room']];
 function drawMenu(){
   if(!ui.open) return;
   const g=uiCanvas.getContext('2d'); ui.buttons=[];
-  g.fillStyle='rgba(18,22,34,0.96)'; g.fillRect(0,0,1024,768);
-  const text=(t,x,y,size=36,color='#fff')=>{ g.font=size+'px sans-serif'; g.fillStyle=color; g.textAlign='center'; g.fillText(t,x,y,980); };
-  const button=(label,x,y,w,h,on,id=label)=>{
-    ui.buttons.push({id,x,y,w,h,on});
-    g.fillStyle=ui.hover===id?'#d9822b':'#34405c'; g.fillRect(x,y,w,h);
-    g.font=(h>80?40:32)+'px sans-serif'; g.fillStyle='#fff'; g.textAlign='center'; g.fillText(label,x+w/2,y+h/2+12,w-12);
+  const box=(x,y,w,h,r,c,edge)=>{ g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle=c; g.fill(); if(edge){ g.strokeStyle=edge; g.lineWidth=5; g.stroke(); } };
+  g.clearRect(0,0,1024,768); box(0,0,1024,768,34,'rgba(18,24,44,0.97)');
+  const text=(t,x,y,size=32,color='#fff',align='center',bold=false,max=960)=>{ g.font=(bold?'bold ':'')+size+'px sans-serif'; g.fillStyle=color; g.textAlign=align; g.fillText(t,x,y,max); };
+  const button=(label,x,y,w,h,on,o={})=>{
+    const id=o.id||label, hot=ui.hover===id; ui.buttons.push({id,x,y,w,h,on});
+    box(x,y,w,h,18,hot?(o.go?'#ff7a45':'#4f69a6'):o.go?'#e0592a':o.on?'#45283a':o.quiet?'rgba(255,255,255,.07)':'#2c3b63',o.on?'#ff8a5a':hot?'#ffffff':null);
+    if(o.about){ text(label,x+26,y+48,36,'#fff','left',true,w-44); text(o.about,x+26,y+86,23,o.on?'#f0d6cc':'#b4bfd6','left',false,w-44); }
+    else text(label,x+w/2,y+h/2+(o.size||32)*0.36,o.size||32,'#fff','center',!!o.go,w-20);
   };
+  // a row with a name on the left and a value you step through with the two arrows
+  const stepper=(name,value,y,step,id)=>{ text(name,48,y+46,30,'#c4cde0','left',false,300); button('\u25c0',360,y,84,68,()=>step(-1),{id:id+'-'}); text(value,662,y+46,30,'#fff','center',true,410); button('\u25b6',880,y,84,68,()=>step(1),{id:id+'+'}); };
+  const cycle=(list,now,d)=>list[(list.findIndex(v=>String(v)===String(now))+d+list.length)%list.length];
+  const choose=(name,opts,now,y,set,id)=>{ text(name,48,y+46,30,'#c4cde0','left',false,300); const w=(604-(opts.length-1)*12)/opts.length; opts.forEach(([v,n],i)=>button(n,360+i*(w+12),y,w,68,()=>set(v),{id:id+v,on:String(v)===String(now),size:28})); };
   const joinByCode=()=>ask('Type the 4-letter room code',code=>joinRoom(code));
+  if(ui.page!=='keys'){
+    VRTABS.forEach(([p,n],i)=>button(n,28+i*206,22,196,74,()=>{ ui.page=p; ui.msg=''; },{id:'tab-'+p,on:ui.page===p,quiet:true}));
+    button('Close',862,22,134,74,closeMenu,{quiet:true,size:28});
+  }
   if(ui.page==='main'){
-    text(S?'MENU  -  room '+$('code').textContent:'MENU  -  not in a room',512,60,44,'#ffd34a');
     if(!S){
-      button('Create a room',40,90,460,80,()=>createRoom());
-      button('Join a room',524,90,460,80,joinByCode);
+      text('Play with friends',512,210,50,'#ffd34a','center',true);
+      button('Create a room',192,270,640,120,()=>createRoom(),{go:true,size:44}); button('Join a room',192,414,640,120,joinByCode,{size:40});
+    } else if(S.phase==='play'){
+      const m=MODES.find(m=>m[0]===S.mode); text(m[1],512,220,54,'#ffd34a','center',true); text(L.name+(S.mode==='horror'?'  -  level '+(S.level+1):''),512,280,34,'#c4cde0');
+      button('Back to the game',192,340,640,120,closeMenu,{go:true,size:42,id:'back'}); if(isHost) button('End round',192,484,640,100,()=>goLobby(),{size:36,id:'go'});
+      if(isHost) text('End the round to pick a different game',512,640,28,'#a9b4cc');
     } else if(isHost){
-      button(G.phase==='play'?'End round':'Start round',40,90,460,80,()=>{ if(G.phase==='play') goLobby(); else { closeMenu(); startRound(); } },'go');
-      button('Mode: '+MODES.find(m=>m[0]===G.mode)[1],524,90,460,80,()=>change('mode'),'mode');
-      if(isTag(G.mode)) button('Map: '+tagLabel(),40,186,460,80,()=>change('tagmap'),'map');
-      else text('Level '+(G.level+1)+': '+LEVELS[HORROR_LEVELS[G.level]].name,270,236,34,'#ffd34a');
-      if(G.mode==='horror' && G.level>0) button('Back to level 1',524,186,460,80,()=>change('restart'),'restart');
-      if(G.mode==='monster'){
-        const ids=['random',...G.players.keys()].filter(id=>!G.players.get(id)?.bot);
-        button('Monster: '+(G.players.get(G.who)?.name||'Random'),524,186,460,80,()=>{ G.who=ids[(ids.indexOf(G.who)+1)%ids.length]; $('who').value=G.who; },'who');
+      MODES.forEach(([v,n,about],i)=>button(n,28+(i%2)*490,116+(i>>1)*124,478,112,()=>{ G.mode=v; },{id:'mode-'+v,on:G.mode===v,about}));
+      if(G.mode==='horror'){ text('Level '+(G.level+1)+' of '+HORROR_LEVELS.length+': '+LEVELS[HORROR_LEVELS[G.level]].name,G.level?48:512,434,36,'#ffd34a',G.level?'left':'center',true,560); if(G.level) button('Back to level 1',640,388,324,72,()=>hostAction('restart'),{id:'restart',size:28}); }
+      else {
+        const maps=mapChoices(G.mode); stepper('Map',maps.find(m=>String(m[0])===String(mapPick()))[1],376,d=>setMap(cycle(maps.map(m=>m[0]),mapPick(),d)),'map');
+        const y=G.mode==='monster'?532:454, o=['auto','0','1','2','3','5','7'];
+        if(G.mode==='monster'){ const who=whoChoices(); stepper('Monster',(who.find(w=>w[0]===G.who)||who[0])[1],454,d=>{ G.who=cycle(who.map(w=>w[0]),G.who,d); },'who'); }
+        stepper('Bots',G.bots==='auto'?'Fill empty spaces':G.bots==='0'?'None':String(G.bots),y,d=>{ G.bots=cycle(o,G.bots,d); },'bots');
       }
-    } else text('The host picks the mode and starts the game',512,180);
-    button('Face pictures',40,282,isHost?300:460,80,()=>{ ui.page='pics'; ui.msg=''; });
-    if(S) button('Switch room',isHost?362:524,282,isHost?300:460,80,()=>{ ui.page='rooms'; ui.msg=''; });
-    if(isHost) button('Change code',684,282,300,80,()=>ask('Type the CURRENT code',oldCode=>ask('Type the NEW code',async newCode=>{ ui.msg=await changeCode(oldCode,newCode); drawMenu(); })));
-    const arms=$('move').value==='arms';
-    button('Movement: '+(arms?'arm swing':'thumbstick'),40,378,460,80,()=>setMove(arms?'stick':'arms'),'move');
-    button('Scares: '+($('scares').checked?'on':'off'),524,378,222,80,()=>$('scares').checked=!$('scares').checked,'scares');
-    if(isHost){ const o=['auto','0','1','2','3','5','7']; button('Bots: '+G.bots,762,378,222,80,()=>{ G.bots=o[(o.indexOf(String(G.bots))+1)%o.length]; $('bots').value=G.bots; },'bots'); }
-    else button('Sound: '+Math.round(volume()*100)+'%',762,378,222,80,()=>{ setVolume(volume()>=1?0:Math.min(1,Math.round(volume()*5+1)/5)); $('vol').value=volume(); },'vol');
-    button('Floor higher',40,474,300,80,()=>tune('ll-eye3','eyeHeight',-0.05,0.35,1.0));
-    button('Floor lower',362,474,300,80,()=>tune('ll-eye3','eyeHeight',0.05,0.35,1.0));
-    button('Sound: '+Math.round(volume()*100)+'%',684,474,300,80,()=>{ setVolume(volume()>=1?0:Math.min(1,Math.round(volume()*5+1)/5)); $('vol').value=volume(); },'vol2');
-    text('Eye height '+ARMS.eyeHeight.toFixed(2)+' m (normal is 0.50)',512,592,28,'#aab');
-    button('Normal height',40,610,222,60,()=>tune('ll-eye3','eyeHeight',0.5-ARMS.eyeHeight,0.35,1.0));
-    button('Graphics: '+({auto:'auto',high:'fancy',low:'fast'})[gfx()],278,610,222,60,()=>{ const o=['auto','high','low']; setGfx(o[(o.indexOf(gfx())+1)%3]); $('gfx').value=gfx(); },'gfx');
-    button('Fur: '+FURS[myFur()][0],524,610,460,60,()=>setFur((myFur()+1)%FURS.length),'fur');
-    if(ui.msg) text(ui.msg,512,704,32,'#ffd34a');
-    else {
-      button('Close',684,688,300,64,closeMenu);
-      return void(uiTex.needsUpdate=true);
+      button('Start round',28,622,968,112,()=>{ closeMenu(); startRound(); },{go:true,size:46,id:'go'});
+    } else {
+      const m=MODES.find(m=>m[0]===S.mode); text('Next game: '+m[1],512,240,46,'#ffd34a','center',true); text(m[2],512,300,32); text(S.mode==='horror'?'Level '+(S.level+1)+': '+LEVELS[HORROR_LEVELS[S.level]].name:S.nextMap,512,360,32,'#c4cde0'); text('The host starts the round',512,460,32,'#a9b4cc');
     }
-    button('Close',684,716,300,46,closeMenu);
+    if(ui.msg) text(ui.msg,512,602,28,'#ffd34a');
+  } else if(ui.page==='set'){
+    choose('Movement',[['arms','Arm swing'],['stick','Thumbstick']],$('move').value,120,v=>{ if(v!==$('move').value) setMove(v); },'move-');
+    text('Floor',48,248,30,'#c4cde0','left'); button('Lower',360,202,150,68,()=>tune('ll-eye3','eyeHeight',0.05,0.35,1.0),{id:'Floor lower',size:28}); button('Higher',522,202,150,68,()=>tune('ll-eye3','eyeHeight',-0.05,0.35,1.0),{id:'Floor higher',size:28});
+    button('Normal',684,202,150,68,()=>tune('ll-eye3','eyeHeight',0.5-ARMS.eyeHeight,0.35,1.0),{id:'Normal height',size:28}); const off=Math.round((0.5-ARMS.eyeHeight)*100); text(off?(off>0?'+':'')+off+' cm':'0 cm',904,246,28,'#ffd34a','center',false,120);
+    stepper('Sound',Math.round(volume()*100)+'%',284,d=>{ setVolume(Math.max(0,Math.min(1,Math.round(volume()*10+d)/10))); $('vol').value=volume(); },'vol');
+    choose('Jump scares',[[true,'On'],[false,'Off']],$('scares').checked,366,v=>$('scares').checked=v,'scares-');
+    choose('Graphics',[['auto','Automatic'],['high','Fancy'],['low','Fast']],gfx(),448,v=>{ setGfx(v); $('gfx').value=v; },'gfx-');
+    text('Your colour',48,578,30,'#c4cde0','left'); FURS.forEach(([n,c],i)=>{ const x=360+(i%6)*104, y=532+(i/6|0)*84, id='fur'+i; ui.buttons.push({id,x,y,w:88,h:72,on:()=>setFur(i)}); box(x,y,88,72,18,'#'+c.toString(16).padStart(6,'0'),myFur()===i?'#ffffff':ui.hover===id?'#ff8a5a':'rgba(255,255,255,.2)'); });
+    if(ui.msg) text(ui.msg,512,740,28,'#ffd34a');
   } else if(ui.page==='rooms'){
-    text('SWITCH ROOM',512,60,44,'#ffd34a');
-    text('You are in room '+($('code').textContent||'-'),512,130);
-    if(isHost) text('You are the host: leaving closes this room for everyone.',512,180,28,'#f99');
-    button('Join another room',282,220,460,90,joinByCode);
-    button('Create a new room',282,330,460,90,()=>createRoom());
-    button('Leave room',282,440,460,90,()=>lostRoom('You left the room.'));
-    text(ui.msg,512,610,32,'#ffd34a');
-    button('Back',362,660,300,70,()=>{ ui.page='main'; ui.msg=''; });
+    if(!S){ text('You are not in a room',512,200,40,'#ffd34a','center',true); button('Create a room',192,260,640,100,()=>createRoom(),{go:true,size:38}); button('Join a room',192,380,640,100,joinByCode,{size:36}); }
+    else {
+      text('Room code',512,152,28,'#a9b4cc'); text([...$('code').textContent].join(' '),512,226,72,'#fff','center',true); text(S.players.filter(p=>!p.bot).map(p=>p.name).join(', '),512,276,28,'#c4cde0');
+      button('Join another room',112,310,390,96,joinByCode); button('Create a new room',522,310,390,96,()=>createRoom()); button('Leave room',112,424,390,96,()=>lostRoom('You left the room.')); if(isHost) button('Change picture code',522,424,390,96,()=>ask('Type the CURRENT code',oldCode=>ask('Type the NEW code',async newCode=>{ ui.page='rooms'; ui.msg=await changeCode(oldCode,newCode); drawMenu(); })),{id:'Change code'});
+      if(isHost) text('You are the host: leaving closes this room for everyone',512,580,28,'#f0a0a0');
+    }
+    if(ui.msg) text(ui.msg,512,660,32,'#ffd34a');
   } else if(ui.page==='pics'){
-    text('FACE PICTURES',512,60,44,'#ffd34a');
     const list=myPictures(); ui.pick=Math.min(ui.pick,Math.max(0,list.length-1));
-    if(!list.length) text('No saved pictures yet. Press "Add a photo".',512,220);
-    list.forEach((d,i)=>{
-      const x=80+(i%3)*300, y=84+Math.floor(i/3)*156;
-      button('',x,y,264,148,()=>ui.pick=i,'pic'+i);
-      if(ui.pick===i){ g.fillStyle='#ffd34a'; g.fillRect(x,y,264,148); }
-      g.drawImage(thumb(d),x+66,y+8,132,132);
-    });
-    const WHO={all:'everyone', monster:'monsters only', player:'players only'}, who=$('faceWho').value;
-    button('Put it on: '+WHO[who],282,404,460,80,()=>{ const k=Object.keys(WHO); $('faceWho').value=k[(k.indexOf(who)+1)%k.length]; },'who2');
-    button('Put picture on',40,500,460,80,()=>{ const d=myPictures()[ui.pick]; if(d) ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,d,who); }); else ui.msg='Add a photo first.'; });
-    button('Remove picture',524,500,460,80,()=>ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,null,who); }));
-    button('Add a photo (leaves VR)',40,596,460,70,()=>renderer.xr.getSession()?.end());
-    button('Delete saved picture',524,596,460,70,()=>savePictures(myPictures().filter((d,i)=>i!==ui.pick)));
-    text(ui.msg,512,710,32,'#ffd34a');
-    button('Back',40,716,200,46,()=>{ ui.page='main'; ui.msg=''; });
+    if(!list.length){ text('No saved pictures yet',512,220,38,'#ffd34a','center',true); text('Add a photo from your headset to get started',512,272,30,'#c4cde0'); }
+    list.forEach((d,i)=>{ const x=52+i*156, id='pic'+i; ui.buttons.push({id,x,y:122,w:144,h:144,on:()=>ui.pick=i}); box(x,122,144,144,18,ui.hover===id?'#4f69a6':'#2c3b63',ui.pick===i?'#ff8a5a':null); g.drawImage(thumb(d),x+8,130,128,128); });
+    const who=$('faceWho').value;
+    choose('Put it on',[['all','Everyone'],['monster','Monsters'],['player','Players']],who,300,v=>$('faceWho').value=v,'who2-');
+    button('Put picture on',28,392,968,104,()=>{ const d=myPictures()[ui.pick]; if(d) ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,d,who); }); else ui.msg='Add a photo first.'; },{go:true,size:40});
+    button('Remove it from faces',28,512,478,84,()=>ask('Type the secret code',code=>{ ui.page='pics'; useFace(code,null,who); }),{id:'Remove picture'}); button('Add a photo (leaves VR)',518,512,478,84,()=>renderer.xr.getSession()?.end());
+    if(list.length) button('Delete the saved picture',28,612,478,72,()=>savePictures(myPictures().filter((d,i)=>i!==ui.pick)),{quiet:true,size:28});
+    if(ui.msg) text(ui.msg,512,734,32,'#ffd34a');
   } else {
-    text(ui.ask.title,512,60,44,'#ffd34a');
+    text(ui.ask.title,512,60,44,'#ffd34a','center',true);
     text(ui.typed ? '*'.repeat(ui.typed.length-1)+ui.typed.slice(-1) : ' ',512,140,56);
     ['1234567890','qwertyuiop','asdfghjkl-','zxcvbnm_.!'].forEach((row,j)=>[...row].forEach((c,i)=>{
       const ch=ui.caps?c.toUpperCase():c;
-      button(ch,32+i*97,180+j*104,88,92,()=>{ if(ui.typed.length<40) ui.typed+=ch; },'k'+c);
+      button(ch,32+i*97,180+j*104,88,92,()=>{ if(ui.typed.length<40) ui.typed+=ch; },{id:'k'+c,size:38});
     }));
-    button('Caps',32,610,180,92,()=>ui.caps=!ui.caps);
-    button('Delete',228,610,220,92,()=>ui.typed=ui.typed.slice(0,-1));
-    button('Cancel',464,610,220,92,()=>{ ui.page='main'; });
-    button('OK',700,610,292,92,()=>{ const t=ui.typed; ui.typed=''; ui.page='main'; ui.msg=''; ui.ask.done(t); });
+    button('Caps',32,610,180,92,()=>ui.caps=!ui.caps,{on:ui.caps}); button('Delete',228,610,220,92,()=>ui.typed=ui.typed.slice(0,-1));
+    button('Cancel',464,610,220,92,()=>{ ui.page='main'; }); button('OK',700,610,292,92,()=>{ const t=ui.typed; ui.typed=''; ui.page='main'; ui.msg=''; ui.ask.done(t); },{go:true});
   }
   uiTex.needsUpdate=true;
 }
@@ -4501,11 +4769,11 @@ function updateMe(dt,now){
   const meP=S?.players.find(p=>p.id===myId), beast=meP?.role==='monster', flat=!renderer.xr.isPresenting, on=(armsOn() && !beast) || (flat && !!S && meP?.role!=='ghost');
   if(!myShade) myShade=makeShadow(); myShade.visible=!!S;
   if(!me3d){
-    if(!on) return;
+    view.carry=!!meP?.cs && S?.phase==='play'; if(!on) return;
     me3d=makePlayer('',myFur()); me3d.head.visible=false; me3d.tag.visible=false;
   }
   me3d.exact=!flat; me3d.snap=flat; me3d.arms.forEach(A=>A.hand.visible=flat); // in VR your real hands are drawn already
-  me3d.g.visible=me3d.armsGroup.visible=on; view.hands=null;
+  me3d.g.visible=me3d.armsGroup.visible=on; view.hands=null; view.carry=!!meP?.cs && S.phase==='play';
   if(!on) return;
   me3d.fur.color.set(beast?0x3a0c0c:FURS[myFur()][1]); me3d.fur.emissive.set(beast?0x300800:meP?.it?(S.mode==='infect'?0x1c5a08:0x5a0c0c):meP?.fast?0x5a4400:0x000000);
   rig.updateMatrixWorld(true); camera.getWorldPosition(headPos); camera.getWorldQuaternion(quat); eu.setFromQuaternion(quat,'YXZ');
@@ -4525,7 +4793,7 @@ function updateMe(dt,now){
 }
 
 function setFur(i){
-  i=furIndex(i); localStorage.setItem('ll-fur',i); $('fur').value=i; if(rig.scale.x<=1) myHandFur.color.set(FURS[i][1]);
+  i=furIndex(i); localStorage.setItem('ll-fur',i); drawFurs(); if(rig.scale.x<=1) myHandFur.color.set(FURS[i][1]);
   if(isHost){ const me=G.players.get('host'); if(me) me.fur=i; } else hostConn?.send({t:'fur', fur:i});
 }
 
@@ -4536,15 +4804,18 @@ function frame(){
   controls(dt);
   updateMe(dt,now);
   updateWatch();
-  const k=Math.min(1,dt*12);
+  const k=Math.min(1,dt*12), meNow=S?.players.find(p=>p.id===myId), beastMe=meNow?.role==='monster';
+  if(cageHelp){ const show=S?.phase==='play' && S.mode==='monster' && meNow?.role==='survivor' && S.players.some(p=>p.role==='caged'); cageHelp.visible=show; if(show){ const d=cageHelp.position.distanceTo(headPos); cageHelp.scale.setScalar(0.5*Math.max(1,d/8)); cageHelp.position.y=2.95+Math.sin(now/250)*0.06; } }
   for(const a of avatars.values()){
-    a.g.position.lerp(a.to,k);
+    const heldBy=a.p?.role==='held' && S?.phase==='play' && holdPoint(a.p.by,HP); if(heldBy){ const mineToo=a.p.by===myId; a.g.position.set(HP.x-(mineToo?Math.sin(eu.y)*0.12:0),HP.y-(mineToo?0.2:0.3),HP.z-(mineToo?Math.cos(eu.y)*0.12:0)); a.g.rotation.z=Math.sin(now/70)*0.16; } else { a.g.position.lerp(a.to,k); a.g.rotation.z=0; }
+    if(a.isMon) a.g.userData.hold=a.p?.cs>0;
     a.g.rotation.y+=Math.atan2(Math.sin(a.ry-a.g.rotation.y),Math.cos(a.ry-a.g.rotation.y))*k;
     if(a.arms) updateMonkey(a,dt,now);
     const g=a.g.position, p=a.p; if(!p) continue;
     a.shade.visible=a.g.visible; if(a.g.visible) dropShadow(a.shade,g.x,g.y,g.z,a.isMon?2.2:0.9*(a.k||1));
     // markers: who is it (always), and where people are when you are it
-    const meIt=myIt(), far=a.g.position.distanceTo(headPos), show=a.g.visible && S?.phase==='play' && (p.it || (meIt && far>7));
+    if(a.tag) a.tag.visible=!(S?.mode==='monster' && S.phase==='play' && beastMe && !(S.roar>0)) && !L.plan.hides.some(h=>dist(h.x,h.z,p.x,p.z)<0.8);
+    const meIt=myIt(), far=a.g.position.distanceTo(headPos), show=a.g.visible && S?.phase==='play' && (p.it || (meIt && far>7) || (beastMe && S.roar>0 && p.role==='survivor'));
     a.mark.visible=show; if(show){ a.mark.material.map=p.it?(S.mode==='infect'?MARK.sick:MARK.it):MARK.prey; a.mark.material.opacity=p.it?0.95:0.6; a.mark.position.set(g.x,g.y+(a.k||2)*1.05+0.75+far*0.012+Math.sin(now/200)*0.04,g.z); a.mark.scale.setScalar((p.it?0.3:0.2)*Math.max(1,far/9)); }
   }
   updateFx(dt); updateNanas(dt,now); updateLight(dt); updateSound(dt); updateHud();
@@ -4580,34 +4851,77 @@ function frame(){
 renderer.setAnimationLoop(frame);
 
 /* ================= page buttons and keys ================= */
-MODES.forEach(([v,n])=>$('mode').add(new Option(n,v)));
 const sens=()=>{ const v=parseFloat(localStorage.getItem('ll-sens')); return v>0?v:1; };
 const lockMouse=()=>{ if(!renderer.xr.isPresenting && !document.pointerLockElement && L) try{ renderer.domElement.requestPointerLock?.()?.catch?.(()=>{}); }catch{} };
+// tabs: one thing at a time
+function showTab(t){ for(const b of $('tabs').children) b.setAttribute('aria-selected',b.dataset.tab===t); for(const k of ['play','faces','settings','help']) $('tab-'+k).classList.toggle('hide',k!==t); }
+for(const b of $('tabs').children) b.onclick=()=>showTab(b.dataset.tab);
+function showHelp(t){ for(const b of $('helpPick').children) b.setAttribute('aria-pressed',b.dataset.help===t); for(const k of ['laptop','vr']) $('help-'+k).classList.toggle('hide',k!==t); }
+for(const b of $('helpPick').children) b.onclick=()=>showHelp(b.dataset.help);
+showTab('play'); showHelp('laptop');
+// fur colours: tap the one you like
+document.querySelectorAll('.furs').forEach(box=>FURS.forEach(([n,c],i)=>{ const b=document.createElement('button'); b.style.background='#'+c.toString(16).padStart(6,'0'); b.title=n; b.setAttribute('aria-label',n); b.dataset.fur=i; b.onclick=()=>setFur(i); box.append(b); }));
+const drawFurs=()=>document.querySelectorAll('.furs button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.fur===myFur()));
+drawFurs();
+// the four games
+MODES.forEach(([v,n,about])=>{ const b=document.createElement('button'), t=document.createElement('b'), d=document.createElement('span'); t.textContent=n; d.textContent=about; b.append(t,d); b.dataset.mode=v; b.setAttribute('role','radio'); b.onclick=()=>{ G.mode=v; updateRoom(); }; $('modes').append(b); });
+let mapsFor='';
+function mapChoices(mode){ return [['rotate','A new map each round'],...(isTag(mode)?TAG_MAPS:HORROR_LEVELS).map(i=>[i,LEVELS[i].name])]; }
+const mapPick=()=>G.mode==='monster'?G.monMap:G.tagMap, setMap=v=>{ v=v==='rotate'?v:+v; if(G.mode==='monster') G.monMap=v; else G.tagMap=v; };
+const whoChoices=()=>[['random','Take turns'],['bot','A bot'],...[...G.players.values()].filter(p=>!p.bot).map(p=>[p.id,p.name])];
+let vrOk=false, playedFlat=false;
+// show only what matters right now
+function updateRoom(){
+  if(!S) return;
+  const playing=S.phase==='play', mode=isHost?G.mode:S.mode;
+  for(const b of $('modes').children) b.setAttribute('aria-checked',b.dataset.mode===mode);
+  $('hostBox').classList.toggle('hide',!isHost||playing); $('guestBox').classList.toggle('hide',isHost&&!playing);
+  const about=MODES.find(m=>m[0]===mode);
+  $('guestBox').textContent=playing ? 'Playing '+about[1]+' on '+(L?.name||'')+'.' : 'Next: '+about[1]+(mode==='horror'?', level '+(S.level+1):' on '+S.nextMap)+'. '+about[2]+' The host starts the round.';
+  if(isHost){
+    $('levelRow').classList.toggle('hide',mode!=='horror'); $('levelText').textContent='Level '+(G.level+1)+' of '+HORROR_LEVELS.length+': '+LEVELS[HORROR_LEVELS[G.level]].name; $('restart').classList.toggle('hide',G.level===0);
+    $('mapWrap').classList.toggle('hide',mode==='horror'); $('botWrap').classList.toggle('hide',mode==='horror'); $('whoWrap').classList.toggle('hide',mode!=='monster');
+    const kind=mode==='monster'?'m':'t'; if(mapsFor!==kind){ mapsFor=kind; $('tagmap').replaceChildren(...mapChoices(mode).map(([v,n])=>new Option(n,v))); } if(document.activeElement!==$('tagmap')) $('tagmap').value=String(mapPick());
+    const who=whoChoices(), key=who.join('|'); if($('who').dataset.k!==key){ $('who').dataset.k=key; $('who').replaceChildren(...who.map(([v,n])=>new Option(n,v))); if(!who.some(w=>w[0]===G.who)) G.who='random'; } if(document.activeElement!==$('who')) $('who').value=G.who;
+    if(document.activeElement!==$('bots')) $('bots').value=G.bots;
+  }
+  $('vr').classList.toggle('hide',!vrOk); $('start').classList.toggle('hide',!isHost||playing||(vrOk&&!playedFlat));
+  $('flat').textContent=playing?'Back to the game':vrOk?'Play on this screen':isHost?'Explore the lobby':'Play'; $('flat').classList.toggle('go',!vrOk&&(playing||!isHost));
+  $('endRound').classList.toggle('hide',!isHost||!playing);
+}
 $('name').value=localStorage.getItem('ll-name')||'';
-FURS.forEach(([n],i)=>$('fur').add(new Option(n,i)));
-$('fur').value=myFur();
-$('fur').onchange=()=>setFur(+$('fur').value);
 $('name').onchange=()=>localStorage.setItem('ll-name',$('name').value);
 $('move').value=localStorage.getItem('ll-move')||'arms';
 $('move').onchange=()=>localStorage.setItem('ll-move',$('move').value);
 $('create').onclick=()=>{ startAudio(); createRoom(); };
 $('join').onclick=()=>{ startAudio(); joinRoom(); };
+$('joinCode').onkeydown=e=>{ if(e.key==='Enter') $('join').click(); };
 $('leave').onclick=()=>lostRoom('You left the room.');
-$('mode').onchange=e=>{ if(G.phase!=='play') G.mode=e.target.value; };
-$('restart').onclick=()=>change('restart');
+$('restart').onclick=()=>{ G.level=0; updateRoom(); };
 $('bots').onchange=e=>G.bots=e.target.value;
 $('vol').value=volume(); $('vol').oninput=e=>setVolume(+e.target.value);
 $('sens').value=sens(); $('sens').oninput=e=>localStorage.setItem('ll-sens',e.target.value);
 $('gfx').value=gfx(); $('gfx').onchange=e=>setGfx(e.target.value);
-$('tagmap').add(new Option('New map each round','rotate'));
-TAG_MAPS.forEach(i=>$('tagmap').add(new Option(LEVELS[i].name,i)));
-$('tagmap').onchange=e=>{ G.tagMap=e.target.value==='rotate'?'rotate':+e.target.value; };
+$('tagmap').onchange=e=>setMap(e.target.value);
 $('who').onchange=e=>G.who=e.target.value;
-$('start').onclick=()=>hostAction('start');
-const showLobby = v => { $('lobby').classList.toggle('hide',!v); $('menuBtn').classList.toggle('hide',v); };
-$('flat').onclick=()=>{ startAudio(); showLobby(false); lockMouse(); };
+$('endRound').onclick=()=>{ if(isHost && G.phase==='play') goLobby(); updateRoom(); };
+const showLobby = v => { $('lobby').classList.toggle('hide',!v); $('menuBtn').classList.toggle('hide',v); if(v){ showTab('play'); updateRoom(); } };
+const playHere=()=>{ startAudio(); playedFlat=true; showLobby(false); lockMouse(); };
+$('start').onclick=()=>{ hostAction('start'); playHere(); };
+$('flat').onclick=playHere;
 $('menuBtn').onclick=()=>showLobby(true);
-navigator.xr?.isSessionSupported('immersive-vr').then(ok=>$('vr').disabled=!ok);
+navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{ vrOk=ok; if(ok) showHelp('vr'); updateRoom(); }).catch(()=>{});
+// a link that brings friends straight to this room
+$('invite').onclick=async()=>{
+  const link=location.origin+location.pathname+'?room='+$('code').textContent, done=t=>{ $('invite').textContent=t; setTimeout(()=>$('invite').textContent='Copy invite link',2500); };
+  try{ await navigator.clipboard.writeText(link); done('Copied! Send it to a friend'); }catch{ prompt('Copy this link and send it to your friends:',link); }
+};
+const invited=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
+if(/^[A-Z]{4}$/.test(invited)){
+  $('joinCode').value=invited; $('invited').textContent='You\u2019re invited to room '+invited+'!'; $('invited').classList.remove('hide');
+  $('join').textContent='Join room '+invited; $('join').className='go'; $('create').className='quiet'; $('create').textContent='Create my own room instead';
+  $('joinRow').style.display='block'; $('joinRow').querySelector('span').remove(); $('joinCode').classList.add('hide'); $('joinBox').insertBefore($('joinRow'),$('create'));
+}
 $('vr').onclick=async()=>{
   startAudio();
   try{
@@ -4653,8 +4967,9 @@ addEventListener('keydown',e=>{
   if(e.repeat) return;
   if(e.code==='KeyF') toggleTorch();
   if(e.code==='Enter') hostAction('start');
-  if(e.code==='KeyM') hostAction('mode');
-  if(e.code==='KeyE') grab();
+  if(e.code==='KeyM' && S && !renderer.xr.isPresenting) $('lobby').classList.contains('hide') ? (document.pointerLockElement ? document.exitPointerLock() : showLobby(true)) : playHere();
+  if(e.code==='KeyE'){ if(view.carry) doAct('throw'); else grab(); }
+  if(e.code==='KeyR') useRoar();
   if(e.code==='Space') e.preventDefault();
   if(e.code==='Escape' && !document.pointerLockElement && performance.now()-unlockedAt>500) showLobby(true);
 });
@@ -4662,9 +4977,10 @@ addEventListener('keyup',e=>keysDown[e.code]=false);
 addEventListener('blur',()=>{ for(const k in keysDown) keysDown[k]=false; });
 // laptops: click the game to steer with the mouse (Esc gives the mouse back); dragging works too
 let unlockedAt=0;
-renderer.domElement.addEventListener('mousedown',e=>{ if(document.pointerLockElement && e.button===0) grab(); });
+renderer.domElement.addEventListener('mousedown',e=>{ if(!document.pointerLockElement) return; if(e.button===0) grab(); if(e.button===2) useRoar(); });
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('click',lockMouse);
-document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElement) unlockedAt=performance.now(); });
+document.addEventListener('pointerlockchange',()=>{ if(document.pointerLockElement) return; unlockedAt=performance.now(); if(S && !renderer.xr.isPresenting && $('lobby').classList.contains('hide')) showLobby(true); });
 renderer.domElement.addEventListener('pointermove',e=>{
   const locked=document.pointerLockElement===renderer.domElement;
   if(renderer.xr.isPresenting || !(locked || (e.buttons&1))) return;
